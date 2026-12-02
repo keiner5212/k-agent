@@ -376,3 +376,9 @@
   font-size: var(--text-content);
   color: var(--text-secondary);
 }
+
+/* ========== Settings: pending restart notice ========== */
+
+.setting-card[data-pending="true"] .setting-card__title {
+  color: var(--warning);
+}

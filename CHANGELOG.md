@@ -30,6 +30,7 @@ had to live with it.
 - The change bar counts the lines a file really changed. A missing revision was read as an empty file, so a file that was still on disk counted as fully deleted.
 - The change bar lists every file a multi file patch touched, not only the first one.
 - `fetch_url` counts in tokens. The byte cap let through much more text than the token limit allowed.
+- The dependency audit passes again. `cross-spawn` and `ws` carried a command injection flaw and a memory exhaustion flaw, and both reached the build through the lint and test tooling.
 
 ### Added
 
@@ -38,6 +39,9 @@ had to live with it.
 - The notes say not to read the file to know what is in it, and to clear out the bullets that no longer apply.
 - `fetch_url` caches the whole response for 6 hours. A response that does not fit stays in the cache, and the error names the `offset` and `limit` to read it in sections.
 - The `background` tool takes a `description` like `bash` does. The tool row says what the command does instead of only that it stops with the turn.
+- The window can run without the GPU. Appearance has a switch that turns off hardware acceleration, for a window that comes up blank or flickers.
+- A machine with two graphics processors can pick one. Appearance lists the processors it found, and the choice lands on the next start.
+- A graphics change says so and offers a restart. The renderer is picked when the app starts, so the panel warns that a restart is pending and has a button that restarts the app right there.
 
 ## [0.2.9] - 2026-11-24
 

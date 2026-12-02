@@ -10,6 +10,9 @@ import {
   DEFAULT_CHAT_BACKGROUND_IMAGE,
   DEFAULT_CHAT_BACKGROUND_OPACITY,
   DEFAULT_FONT_FAMILY,
+  DEFAULT_GPU_DEVICE,
+  GPU_DEVICE_MAX_LENGTH,
+  DEFAULT_HARDWARE_ACCELERATION_ENABLED,
   DEFAULT_LAST_WORKSPACE_PATH,
   DEFAULT_FORCE_RESPONSE_LANGUAGE,
   DEFAULT_AGENT,
@@ -72,6 +75,13 @@ const sanitizeTheme = (value: unknown): AppTheme =>
 
 const sanitizeBoolean = (value: unknown, fallback: boolean): boolean =>
   typeof value === "boolean" ? value : fallback;
+
+const sanitizeGpuDevice = (value: unknown): string => {
+  if (typeof value !== "string") return DEFAULT_GPU_DEVICE;
+  const id = value.trim();
+  if (id.length === 0 || id.length > GPU_DEVICE_MAX_LENGTH) return DEFAULT_GPU_DEVICE;
+  return id;
+};
 
 const sanitizeTextScale = (value: unknown): TextScale => {
   if (typeof value !== "number") return DEFAULT_TEXT_SCALE;
@@ -273,6 +283,11 @@ const sanitizeSettings = (raw: unknown): Settings => {
       obj.windowAnimationsEnabled,
       DEFAULT_WINDOW_ANIMATIONS_ENABLED,
     ),
+    hardwareAccelerationEnabled: sanitizeBoolean(
+      obj.hardwareAccelerationEnabled,
+      DEFAULT_HARDWARE_ACCELERATION_ENABLED,
+    ),
+    gpuDevice: sanitizeGpuDevice(obj.gpuDevice),
     rememberWindowSize: sanitizeBoolean(
       obj.rememberWindowSize,
       DEFAULT_SETTINGS.rememberWindowSize,
@@ -337,6 +352,8 @@ export type SettingsStore = Settings & {
   setTranslucencyEnabled: (enabled: boolean) => void;
   setAnimationsEnabled: (enabled: boolean) => void;
   setWindowAnimationsEnabled: (enabled: boolean) => void;
+  setHardwareAccelerationEnabled: (enabled: boolean) => void;
+  setGpuDevice: (device: string) => void;
   setRememberWindowSize: (enabled: boolean) => void;
   setWindowBounds: (bounds: WindowBounds) => void;
   setTextScale: (scale: TextScale) => void;
@@ -386,6 +403,15 @@ const persist = async (next: Settings): Promise<void> => {
     await getStore().save();
   } catch (error) {
     console.warn("settings persist failed", error);
+  }
+};
+
+export const flushSettings = async (): Promise<void> => {
+  if (!isTauri()) return;
+  try {
+    await getStore().save();
+  } catch (error) {
+    console.warn("settings flush failed", error);
   }
 };
 
@@ -477,6 +503,8 @@ const snapshot = (state: SettingsStore): Settings => ({
   translucencyEnabled: state.translucencyEnabled,
   animationsEnabled: state.animationsEnabled,
   windowAnimationsEnabled: state.windowAnimationsEnabled,
+  hardwareAccelerationEnabled: state.hardwareAccelerationEnabled,
+  gpuDevice: state.gpuDevice,
   rememberWindowSize: state.rememberWindowSize,
   windowBounds: state.windowBounds,
   textScale: state.textScale,
@@ -594,6 +622,16 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   setWindowAnimationsEnabled: (enabled) => {
     applyMotion(get().animationsEnabled, enabled);
     set({ windowAnimationsEnabled: enabled });
+    void persist(snapshot(get()));
+  },
+
+  setHardwareAccelerationEnabled: (enabled) => {
+    set({ hardwareAccelerationEnabled: enabled });
+    void persist(snapshot(get()));
+  },
+
+  setGpuDevice: (device) => {
+    set({ gpuDevice: sanitizeGpuDevice(device) });
     void persist(snapshot(get()));
   },
 

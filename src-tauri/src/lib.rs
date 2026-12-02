@@ -17,6 +17,7 @@ mod mcp_servers;
 mod paths;
 mod pathutil;
 mod providers;
+mod rendering;
 mod repo;
 mod request_profile;
 mod secret;
@@ -268,13 +269,59 @@ fn apply_bounds_to_window(
 
 pub(crate) fn load_ui_settings(app: &tauri::AppHandle) -> Option<serde_json::Value> {
     let dir = paths::app_data_dir(app).ok()?;
-    let raw = std::fs::read_to_string(dir.join("settings.json")).ok()?;
+    read_settings_file(&dir.join("settings.json"))
+}
+
+fn read_settings_file(path: &Path) -> Option<serde_json::Value> {
+    let raw = std::fs::read_to_string(path).ok()?;
     let parsed: serde_json::Value = serde_json::from_str(&raw).ok()?;
     let settings = parsed.get("settings")?;
     if let Some(text) = settings.as_str() {
         return serde_json::from_str(text).ok();
     }
     Some(settings.clone())
+}
+
+/// The graphics stack is picked when the process starts, so the saved settings
+/// have to reach the environment before the webview exists.
+fn apply_rendering_env(identifier: &str) {
+    let Some(dir) = paths::app_data_dir_for_identifier(identifier) else {
+        return;
+    };
+    let settings = read_settings_file(&dir.join("settings.json")).unwrap_or_default();
+    rendering::apply_startup_env(&settings);
+}
+
+#[tauri::command]
+fn list_gpus() -> Vec<rendering::GpuDevice> {
+    rendering::detect_gpus()
+}
+
+#[tauri::command]
+fn rendering_state() -> rendering::RenderingState {
+    rendering::boot_state()
+}
+
+#[tauri::command]
+fn relaunch_app() -> Result<(), String> {
+    kill_child_processes();
+    let exe = std::env::current_exe().map_err(|error| error.to_string())?;
+    let mut command = std::process::Command::new(exe);
+    command.args(std::env::args_os().skip(1));
+    command.stdin(std::process::Stdio::null());
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
+        command.creation_flags(CREATE_BREAKAWAY_FROM_JOB);
+    }
+    command.spawn().map_err(|error| error.to_string())?;
+    std::process::exit(0);
 }
 
 fn apply_saved_window_bounds(app: &tauri::AppHandle, window: &tauri::WebviewWindow) {
@@ -767,6 +814,9 @@ pub fn run() {
     register_linux_identity();
     silence_libayatana_appindicator_warning();
 
+    let context = tauri::generate_context!();
+    apply_rendering_env(context.config().identifier.as_str());
+
     tauri::Builder::default()
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
@@ -855,6 +905,9 @@ pub fn run() {
             tools::ask_user::submit_ask_user_answer,
             tools::ask_user::cancel_ask_user_answer,
             maintenance::clear_app_cache,
+            list_gpus,
+            rendering_state,
+            relaunch_app,
         ])
         .setup(|app| {
             crash::install(app.handle().clone());
@@ -935,7 +988,7 @@ pub fn run() {
             }
             _ => {}
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application")
         .run(|_app_handle, event| {
             if let tauri::RunEvent::Exit = event {

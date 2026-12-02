@@ -14,6 +14,7 @@ import { listComposerAgentKeys } from "@/lib/composer-agents";
 import { hydrateWorkspaceConfig } from "@/lib/workspace-config";
 import { useSessionsStore } from "@/lib/sessions";
 import { useSettingsStore } from "@/lib/settings";
+import { relaunchApp, useRenderingStore, useRestartPending, type GpuDevice } from "@/lib/rendering";
 import { AGENT_TOOL_IDS } from "@/types/agents";
 import type { ToolPermission } from "@/types/settings";
 import { useProvidersStore } from "@/lib/providers";
@@ -200,6 +201,10 @@ export const SettingItem = ({ item, query }: SettingItemProps): ReactNode => {
   const translucencyEnabled = useSettingsStore((state) => state.translucencyEnabled);
   const animationsEnabled = useSettingsStore((state) => state.animationsEnabled);
   const windowAnimationsEnabled = useSettingsStore((state) => state.windowAnimationsEnabled);
+  const hardwareAccelerationEnabled = useSettingsStore(
+    (state) => state.hardwareAccelerationEnabled,
+  );
+  const gpuDevice = useSettingsStore((state) => state.gpuDevice);
   const minimizeToTray = useSettingsStore((state) => state.minimizeToTray);
   const rememberWindowSize = useSettingsStore((state) => state.rememberWindowSize);
   const maxWorkerCores = useSettingsStore((state) => state.maxWorkerCores);
@@ -257,6 +262,13 @@ export const SettingItem = ({ item, query }: SettingItemProps): ReactNode => {
   const setTranslucencyEnabled = useSettingsStore((state) => state.setTranslucencyEnabled);
   const setAnimationsEnabled = useSettingsStore((state) => state.setAnimationsEnabled);
   const setWindowAnimationsEnabled = useSettingsStore((state) => state.setWindowAnimationsEnabled);
+  const setHardwareAccelerationEnabled = useSettingsStore(
+    (state) => state.setHardwareAccelerationEnabled,
+  );
+  const setGpuDevice = useSettingsStore((state) => state.setGpuDevice);
+  const gpus = useRenderingStore((state) => state.gpus);
+  const gpusDetecting = useRenderingStore((state) => state.detecting);
+  const restartPending = useRestartPending();
   const setMinimizeToTray = useSettingsStore((state) => state.setMinimizeToTray);
   const setRememberWindowSize = useSettingsStore((state) => state.setRememberWindowSize);
   const [systemFonts, setSystemFonts] = useState<string[]>([]);
@@ -288,7 +300,7 @@ export const SettingItem = ({ item, query }: SettingItemProps): ReactNode => {
   const descriptionText = t(item.descriptionKey);
 
   return (
-    <div className="setting-card">
+    <div className="setting-card" data-pending={item.type === "restartNotice" ? "true" : undefined}>
       <div className="setting-card__head">
         <span className="setting-card__title">{highlightMatch(titleText, query)}</span>
       </div>
@@ -297,6 +309,15 @@ export const SettingItem = ({ item, query }: SettingItemProps): ReactNode => {
         {item.type === "select" ? (
           <Select
             id={`setting-${item.id}`}
+            ariaLabel={item.id === "gpuDevice" ? t("settings.gpuDevice.label") : undefined}
+            placeholder={
+              item.id === "gpuDevice"
+                ? gpusDetecting
+                  ? t("settings.gpuDevice.options.detecting")
+                  : t("settings.gpuDevice.options.unavailable")
+                : undefined
+            }
+            disabled={item.id === "gpuDevice" ? gpusDetecting : undefined}
             value={selectValue(item.id, {
               language,
               theme,
@@ -307,6 +328,7 @@ export const SettingItem = ({ item, query }: SettingItemProps): ReactNode => {
               contextSummarizePercent,
               responseLanguage,
               defaultAgent,
+              gpuDevice,
             })}
             onChange={(next) =>
               onSelectChange(item.id, next, {
@@ -319,6 +341,7 @@ export const SettingItem = ({ item, query }: SettingItemProps): ReactNode => {
                 setContextSummarizePercent,
                 setResponseLanguage,
                 setDefaultAgent,
+                setGpuDevice,
               })
             }
             options={selectOptions(item, t, {
@@ -328,6 +351,7 @@ export const SettingItem = ({ item, query }: SettingItemProps): ReactNode => {
               agentContexts,
               buildAgentEnabled,
               planAgentEnabled,
+              gpus,
             })}
           />
         ) : null}
@@ -372,47 +396,56 @@ export const SettingItem = ({ item, query }: SettingItemProps): ReactNode => {
         ) : null}
 
         {item.type === "toggle" ? (
-          <Toggle
-            showLabel={false}
-            checked={toggleChecked(item.id, {
-              translucencyEnabled,
-              animationsEnabled,
-              windowAnimationsEnabled,
-              minimizeToTray,
-              rememberWindowSize,
-              forceResponseLanguage,
-              notificationsEnabled,
-              workspaceMemoryEnabled,
-              limitProviderDataUse,
-              buildAgentEnabled,
-              planAgentEnabled,
-              titleUseFirstMessage,
-              lspEnabled,
-              httpFetchEnabled,
-              readBeforeEdit,
-            })}
-            onChange={(next) =>
-              onToggleChange(item.id, next, {
-                setTranslucencyEnabled,
-                setAnimationsEnabled,
-                setWindowAnimationsEnabled,
-                setMinimizeToTray,
-                setRememberWindowSize,
-                setForceResponseLanguage,
-                setNotificationsEnabled,
-                setWorkspaceMemoryEnabled,
-                setLimitProviderDataUse,
-                setBuildAgentEnabled,
-                setPlanAgentEnabled,
-                setTitleUseFirstMessage,
-                setLspEnabled,
-                setHttpFetchEnabled,
-                setReadBeforeEdit,
-              })
-            }
-            label={titleText}
-            description={descriptionText}
-          />
+          <>
+            <Toggle
+              showLabel={false}
+              checked={toggleChecked(item.id, {
+                translucencyEnabled,
+                animationsEnabled,
+                windowAnimationsEnabled,
+                minimizeToTray,
+                rememberWindowSize,
+                forceResponseLanguage,
+                notificationsEnabled,
+                workspaceMemoryEnabled,
+                limitProviderDataUse,
+                buildAgentEnabled,
+                planAgentEnabled,
+                titleUseFirstMessage,
+                lspEnabled,
+                httpFetchEnabled,
+                readBeforeEdit,
+                hardwareAccelerationEnabled,
+              })}
+              onChange={(next) =>
+                onToggleChange(item.id, next, {
+                  setTranslucencyEnabled,
+                  setAnimationsEnabled,
+                  setWindowAnimationsEnabled,
+                  setMinimizeToTray,
+                  setRememberWindowSize,
+                  setForceResponseLanguage,
+                  setNotificationsEnabled,
+                  setWorkspaceMemoryEnabled,
+                  setLimitProviderDataUse,
+                  setBuildAgentEnabled,
+                  setPlanAgentEnabled,
+                  setTitleUseFirstMessage,
+                  setLspEnabled,
+                  setHttpFetchEnabled,
+                  setReadBeforeEdit,
+                  setHardwareAccelerationEnabled,
+                })
+              }
+              label={titleText}
+              description={descriptionText}
+            />
+            {item.id === "hardwareAccelerationEnabled" ? (
+              <span role="status" aria-live="polite" className="visually-hidden">
+                {restartPending ? t("settings.restartRequired.announce") : ""}
+              </span>
+            ) : null}
+          </>
         ) : null}
 
         {item.type === "keybinding" ? (
@@ -453,6 +486,12 @@ export const SettingItem = ({ item, query }: SettingItemProps): ReactNode => {
                       : "settings.cache.action",
                 )
               : t("settings.debug.devtools.action")}
+          </GlassButton>
+        ) : null}
+
+        {item.type === "restartNotice" ? (
+          <GlassButton variant="secondary" onClick={() => void relaunchApp()}>
+            {t("settings.restartRequired.action")}
           </GlassButton>
         ) : null}
 
@@ -510,6 +549,7 @@ const selectOptions = (
     agentContexts: ReturnType<typeof useAgentsStore.getState>["contexts"];
     buildAgentEnabled: boolean;
     planAgentEnabled: boolean;
+    gpus: GpuDevice[];
   },
 ): { value: string; label: ReactNode }[] => {
   if (item.id === "defaultAgent") {
@@ -548,6 +588,18 @@ const selectOptions = (
   if (item.id === "fontFamily") {
     return fontFamilyOptions(t, extras.systemFonts, extras.fontFamily);
   }
+  if (item.id === "gpuDevice") {
+    const options: { value: string; label: ReactNode }[] = [
+      { value: "auto", label: t("settings.gpuDevice.options.auto") },
+    ];
+    for (const gpu of extras.gpus) {
+      options.push({
+        value: gpu.id,
+        label: `${gpu.vendor} - ${t(`settings.gpuDevice.options.${gpu.kind}`)} (${gpu.id})`,
+      });
+    }
+    return options;
+  }
   return (item.options ?? []).map((option) => ({
     value: option.value,
     label: t(option.labelKey),
@@ -584,6 +636,7 @@ type ToggleState = {
   translucencyEnabled: boolean;
   animationsEnabled: boolean;
   windowAnimationsEnabled: boolean;
+  hardwareAccelerationEnabled: boolean;
   minimizeToTray: boolean;
   rememberWindowSize: boolean;
   forceResponseLanguage: boolean;
@@ -617,7 +670,7 @@ const selectValue = (
     FontState &
     CoresState &
     ReminderState &
-    ResponseLangState & { defaultAgent: string },
+    ResponseLangState & { defaultAgent: string; gpuDevice: string },
 ): string => {
   switch (id) {
     case "language":
@@ -638,6 +691,8 @@ const selectValue = (
       return state.responseLanguage;
     case "defaultAgent":
       return state.defaultAgent;
+    case "gpuDevice":
+      return state.gpuDevice;
     default:
       return "";
   }
@@ -656,6 +711,7 @@ const onSelectChange = (
     setContextSummarizePercent: (n: number) => void;
     setResponseLanguage: (l: AppLanguage) => void;
     setDefaultAgent: (agent: string) => void;
+    setGpuDevice: (device: string) => void;
   },
 ): void => {
   switch (id) {
@@ -690,6 +746,9 @@ const onSelectChange = (
     case "defaultAgent":
       setters.setDefaultAgent(next);
       return;
+    case "gpuDevice":
+      setters.setGpuDevice(next);
+      return;
   }
 };
 
@@ -701,6 +760,8 @@ const toggleChecked = (id: string, state: ToggleState): boolean => {
       return !state.animationsEnabled;
     case "windowAnimationsEnabled":
       return !state.windowAnimationsEnabled;
+    case "hardwareAccelerationEnabled":
+      return !state.hardwareAccelerationEnabled;
     case "minimizeToTray":
       return state.minimizeToTray;
     case "rememberWindowSize":
@@ -737,6 +798,7 @@ const onToggleChange = (
     setTranslucencyEnabled: (v: boolean) => void;
     setAnimationsEnabled: (v: boolean) => void;
     setWindowAnimationsEnabled: (v: boolean) => void;
+    setHardwareAccelerationEnabled: (v: boolean) => void;
     setMinimizeToTray: (v: boolean) => void;
     setRememberWindowSize: (v: boolean) => void;
     setForceResponseLanguage: (v: boolean) => void;
@@ -760,6 +822,9 @@ const onToggleChange = (
       return;
     case "windowAnimationsEnabled":
       setters.setWindowAnimationsEnabled(!next);
+      return;
+    case "hardwareAccelerationEnabled":
+      setters.setHardwareAccelerationEnabled(!next);
       return;
     case "minimizeToTray":
       setters.setMinimizeToTray(next);

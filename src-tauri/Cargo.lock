@@ -2577,6 +2577,7 @@ dependencies = [
  "base64 0.22.1",
  "cairo-rs",
  "chrono",
+ "dirs",
  "dunce",
  "flate2",
  "fontdb",

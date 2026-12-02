@@ -89,6 +89,9 @@
     "allow-cancel-running-task",
     "allow-submit-ask-user-answer",
     "allow-cancel-ask-user-answer",
-    "allow-clear-app-cache"
+    "allow-clear-app-cache",
+    "allow-list-gpus",
+    "allow-rendering-state",
+    "allow-relaunch-app"
   ]
 }
