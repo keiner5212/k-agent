@@ -17,6 +17,7 @@ import { EDITOR_SAVE_EVENT } from "@/lib/keybindings";
 import { closeTopDialog } from "@/lib/dialog-stack";
 import { useGlobalKeybindings } from "@/lib/use-global-keybindings";
 import { useSettingsStore } from "@/lib/settings";
+import { useRenderingStore } from "@/lib/rendering";
 import { useComposerStore } from "@/lib/composer";
 import { useMcpServersStore } from "@/lib/mcp-servers";
 import { useProvidersStore } from "@/lib/providers";
@@ -76,6 +77,7 @@ export const App = (): ReactNode => {
   const hydrateSelection = useSelectionStore((state) => state.hydrate);
   const hydrateSessions = useSessionsStore((state) => state.hydrate);
   const hydrateMcp = useMcpServersStore((state) => state.load);
+  const loadRendering = useRenderingStore((state) => state.load);
   const clearComposer = useComposerStore((state) => state.clear);
   const loadProviders = useProvidersStore((state) => state.load);
   const providers = useProvidersStore((state) => state.providers);
@@ -86,6 +88,10 @@ export const App = (): ReactNode => {
   useEffect(() => {
     void hydrate();
   }, [hydrate]);
+
+  useEffect(() => {
+    void loadRendering();
+  }, [loadRendering]);
 
   useEffect(() => {
     if (!import.meta.env.PROD) return;

@@ -28,6 +28,11 @@ pub fn app_data_file(app: &AppHandle, name: &str) -> Result<PathBuf, String> {
     Ok(app_data_dir(app)?.join(name))
 }
 
+/// The app data dir before the app exists, for the settings read at startup.
+pub fn app_data_dir_for_identifier(identifier: &str) -> Option<PathBuf> {
+    dirs::data_dir().map(|dir| dir.join(identifier))
+}
+
 pub fn tool_cache_dir(app: &AppHandle, name: &str) -> Result<PathBuf, String> {
     let path = app_data_dir(app)?.join("cache").join(name);
     std::fs::create_dir_all(&path).map_err(|error| error.to_string())?;

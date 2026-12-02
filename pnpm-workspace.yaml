@@ -1,2 +1,13 @@
 allowBuilds:
   esbuild: true
+
+# The patched releases of cross-spawn and ws are younger than the release
+# age window, so they are allowed to install.
+minimumReleaseAgeExclude:
+  - cross-spawn
+  - ws
+
+# Vulnerable transitive versions of cross-spawn (eslint) and ws (happy-dom).
+overrides:
+  cross-spawn: ^7.1.0
+  ws: ^8.23.0

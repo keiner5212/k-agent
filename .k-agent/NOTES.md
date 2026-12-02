@@ -6,3 +6,5 @@
 - k-agent keeps panics and webview errors in `crash.log` in the app data dir. The app leaves the terminal, so that file is the only crash record.
 - `fetch_url` resolves the host and refuses a private address, and the WebKit renderer is skipped for a host that is not public.
 - A file revision that does not exist is not an empty file. The change bar counts a net only when the revision exists and holds that one path.
+- pnpm 11 reads its settings from pnpm-workspace.yaml, not .npmrc. The `minimum-release-age` line in .npmrc is dead, so the effective window is the 24h default.
+- The graphics stack is picked when the process starts. Settings that need it (hardware acceleration, GPU) are read from settings.json in Rust before the webview exists, so a change lands on the next start.

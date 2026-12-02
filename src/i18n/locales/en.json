@@ -217,6 +217,27 @@
       "label": "Disable window animations",
       "description": "Skips open and close motion for dialogs, menus, and the composer mode switch. Loading and message motion stay on. Use this when those transitions flash the window."
     },
+    "hardwareAcceleration": {
+      "label": "Disable hardware acceleration",
+      "description": "Turns off GPU rendering for the app window. Use it when the window comes up blank or flickers. The change applies after a restart."
+    },
+    "gpuDevice": {
+      "label": "Graphics processor",
+      "description": "Picks which GPU renders the app window. Automatic lets the system choose.",
+      "options": {
+        "auto": "Automatic",
+        "detecting": "Detecting graphics processors...",
+        "unavailable": "Unavailable device",
+        "integrated": "integrated GPU",
+        "discrete": "discrete GPU"
+      }
+    },
+    "restartRequired": {
+      "label": "Restart required",
+      "description": "Graphics changes apply the next time the app starts.",
+      "action": "Restart now",
+      "announce": "Restart required. Graphics changes apply the next time the app starts."
+    },
     "fontFamily": {
       "label": "Font",
       "description": "Choose the interface typeface from fonts installed on this system. Code blocks stay monospace.",
