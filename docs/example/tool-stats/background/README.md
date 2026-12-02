@@ -26,9 +26,10 @@ Start one workspace command and keep it until the chat turn ends, then kill the 
 
 ## Options
 
-| Name      | Type   | Required | Default | Notes                                                                        |
-| --------- | ------ | -------- | ------- | ---------------------------------------------------------------------------- |
-| `command` | string | yes      | -       | The process itself, for example `npm run dev`. No `&`, `nohup`, or `disown`. |
+| Name          | Type   | Required | Default | Notes                                                                                                                      |
+| ------------- | ------ | -------- | ------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `command`     | string | yes      | -       | The process itself, for example `npm run dev`. No `&`, `nohup`, or `disown`.                                               |
+| `description` | string | yes      | -       | One short sentence: what this command does and why. Required on every call, including safe, allowed, and blocked commands. |
 
 ## Response
 
@@ -46,6 +47,7 @@ See `response.toon` for the concrete wire shape the LLM sees.
 ## Errors
 
 - `background requires a string command.`: the argument was missing or not a string.
+- `background: \`description\` is required.`: the argument was missing or blank.
 - `background command is empty.`: the command was blank after trim.
 - `background refused: command is on the block list.`: exact blockedCommands match.
 - `background keeps the process until the turn ends.`: the command used `&`, `nohup`, or `disown`.

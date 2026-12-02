@@ -601,7 +601,7 @@ async fn dumps_tool_examples() {
 
     // background: exits during the startup window, so nothing is left running.
     {
-        let args = r#"{"command":"printf ok"}"#;
+        let args = r#"{"command":"printf ok","description":"Print ok and exit right away."}"#;
         let (stats, outcome) =
             measure(async { execute(BACKGROUND_TOOL_NAME, args, &ctx_docs).await }).await;
         write_input(BACKGROUND_TOOL_NAME, args);

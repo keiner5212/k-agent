@@ -12,23 +12,25 @@ use super::{toon_doc, Tool, ToolContext, ToolDisplay, ToolOutcome, ToolSpec, Too
 
 pub const NAME: &str = "fetch_url";
 
-const DESCRIPTION: &str = "Read one public page or text file. Content is capped at 200000 tokens, or at the tokens left in the context of this agent or subagent, whichever is smaller. A response that does not fit returns an error that says it exceeds the limit. HTML pages come back as title, short text, and up to 8 links. Text files come back as the file content. HTTPS by default. Public HTTP is allowed only when HTTP fetch is enabled in settings. Loopback and private hosts stay blocked. A repeat of the same URL within 1 hour is served from cache. A short script shell is rendered once. Do not fetch that URL again to get more text. Use after internet_search, or when a URL is already known. This does not search the web.";
+const DESCRIPTION: &str = "Read one public page or text file. One call returns at most 100000 tokens, or the tokens left in the context of this agent or subagent, whichever is smaller. A response that does not fit is cached and the error says how to read it in sections with offset and limit. HTML pages come back as title, short text, and up to 8 links. Text files come back as the file content. HTTPS by default. Public HTTP is allowed only when HTTP fetch is enabled in settings. Loopback and private hosts stay blocked. A repeat of the same URL within 6 hours is served from cache. A short script shell is rendered once. Do not fetch that URL again to get more text. Use after internet_search, or when a URL is already known. This does not search the web.";
 
 const FALLBACK_CHROME_MAJOR: &str = "153";
 const FALLBACK_CHROME_FULL_VERSION: &str = "153.0.6903.58";
 
-/// Token ceiling for one response. The room left in the caller context can lower it.
-const MAX_TOKENS: u64 = 200_000;
-/// Memory guard for the raw response. The token limit governs what the model sees.
-const MAX_RAW_BYTES: usize = 8_000_000;
+/// Tokens one call may return. The room left in the caller context can lower it.
+const MAX_TOKENS: u64 = 100_000;
+/// Token ceiling for one response. The rest is cut and the cache keeps what came.
+const MAX_RESPONSE_TOKENS: u64 = 400_000;
+/// The memory guard for one response. It follows the token ceiling.
+const MAX_RESPONSE_BYTES: usize = (MAX_RESPONSE_TOKENS as usize) * 4;
 /// Characters the HTML reader keeps. The token cap decides what the model sees.
-const MAX_PARSED_CHARS: usize = 800_000;
+const MAX_PARSED_CHARS: usize = 1_600_000;
 /// A cached body larger than this is not worth keeping.
-const MAX_CACHE_BYTES: usize = 1024 * 1024;
-const MAX_CACHE_ENTRIES: usize = 24;
+const MAX_CACHE_BYTES: usize = 2 * 1024 * 1024;
+const MAX_CACHE_ENTRIES: usize = 16;
 const TIMEOUT_MS: u64 = 12_000;
 const MAX_HOPS: usize = 4;
-const CACHE_TTL_SECS: u64 = 3_600;
+const CACHE_TTL_SECS: u64 = 6 * 3_600;
 
 const ACCESS_DENIED_STATUS: &[u16] = &[401, 402, 403, 407, 451];
 const RETRYABLE_STATUS: &[u16] = &[408, 429, 500, 502, 503, 504];
@@ -56,6 +58,10 @@ const BLOCKED_SUFFIXES: &[&str] = &[
 #[serde(rename_all = "camelCase")]
 struct FetchArgs {
     url: String,
+    #[serde(default)]
+    offset: Option<usize>,
+    #[serde(default)]
+    limit: Option<usize>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -86,6 +92,14 @@ impl Tool for FetchUrlTool {
                     "url": {
                         "type": "string",
                         "description": "Public URL to fetch. HTTPS by default. Public HTTP is accepted only when HTTP fetch is enabled in settings. Default ports only. Credentials, IP literals, loopback, and private or metadata hostnames are refused."
+                    },
+                    "offset": {
+                        "type": "integer",
+                        "description": "1-based line to start at. Only for a cached response that does not fit in one call."
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "description": "Max lines to return. Only for a cached response that does not fit in one call."
                     }
                 },
                 "required": ["url"]
@@ -125,23 +139,39 @@ async fn fetch(args: &FetchArgs, ctx: &ToolContext<'_>) -> Result<String, String
     let policy = fetch_policy(ctx.app);
     let canonical = canonicalize_url_with(&args.url, policy)?;
     let cap = token_cap(ctx);
-    if let Some(cached) = read_cache(ctx.app, &canonical, cap) {
-        return Ok(render(&canonical, &cached));
-    }
-    let session = BrowserSession::with_policy("en-US", policy);
-    let fetched = session.get_any(&canonical, "none", None).await?;
-    let kind = body_kind(&fetched.content_type, &fetched.final_url);
-    let cached = match kind {
-        BodyKind::Binary => {
-            return Err("fetch_url cannot read binary content. Fetch a text or HTML URL.".into());
+    let body = match read_cache(ctx.app, &canonical) {
+        Some(body) => body,
+        None => {
+            let body = fetch_body(&canonical, policy, ctx).await?;
+            if !body.content.trim().is_empty() {
+                write_cache(ctx.app, &canonical, &body);
+            }
+            body
         }
-        BodyKind::Text => CachedResponse {
+    };
+    serve(&canonical, &body, args.offset, args.limit, cap)
+}
+
+/// Fetch the page and extract its text. The cache keeps the whole body.
+async fn fetch_body(
+    canonical: &str,
+    policy: FetchPolicy,
+    ctx: &ToolContext<'_>,
+) -> Result<CachedResponse, String> {
+    let session = BrowserSession::with_policy("en-US", policy);
+    let fetched = session.get_any(canonical, "none", None).await?;
+    let kind = body_kind(&fetched.content_type, &fetched.final_url);
+    match kind {
+        BodyKind::Binary => {
+            Err("fetch_url cannot read binary content. Fetch a text or HTML URL.".into())
+        }
+        BodyKind::Text => Ok(CachedResponse {
             title: file_name_of(&fetched.final_url),
             description: String::new(),
             content: fetched.body.clone(),
             links: Vec::new(),
             cached_at_secs: now_secs(),
-        },
+        }),
         BodyKind::Html => {
             let parsed = ContentParser::parse_with(
                 &fetched.body,
@@ -190,19 +220,45 @@ async fn fetch(args: &FetchArgs, ctx: &ToolContext<'_>) -> Result<String, String
                     }
                 }
             }
-            cached
+            Ok(cached)
         }
-    };
-    let tokens = u64::from(crate::skills::estimate_tokens(&cached.content));
-    if tokens > cap {
+    }
+}
+
+/// Return the part of the cached body that fits. The rest stays in the cache.
+fn serve(
+    url: &str,
+    body: &CachedResponse,
+    offset: Option<usize>,
+    limit: Option<usize>,
+    cap: u64,
+) -> Result<String, String> {
+    let lines: Vec<&str> = body.content.split('\n').collect();
+    let total = lines.len();
+    let start = offset.unwrap_or(1).max(1);
+    if start > total {
         return Err(format!(
-            "fetch_url response needs {tokens} tokens and exceeds the limit of {cap} tokens for this agent."
+            "fetch_url offset {start} is past the end of the cached response ({total} lines)."
         ));
     }
-    if !cached.content.trim().is_empty() {
-        write_cache(ctx.app, &canonical, cap, &cached);
+    let end = match limit {
+        Some(limit) => start.saturating_add(limit).saturating_sub(1).min(total),
+        None => total,
+    };
+    let section = lines[start - 1..end].join("\n");
+    let tokens = u64::from(crate::skills::estimate_tokens(&section));
+    if tokens > cap {
+        let fits = if tokens == 0 {
+            total as u64
+        } else {
+            (total as u64).saturating_mul(cap) / tokens
+        };
+        let fits = usize::try_from(fits.max(1)).unwrap_or(1).min(total);
+        return Err(format!(
+            "fetch_url response needs {tokens} tokens and exceeds the limit of {cap} tokens for this agent. It stays cached for 6 hours. Call fetch_url again with the same url, offset {start} and a limit of {fits} to read it in sections. The cached response has {total} lines."
+        ));
     }
-    Ok(render(&canonical, &cached))
+    Ok(render(url, body, &section, start, total))
 }
 
 /// Tokens this response may use. The agent and the subagent have their own window.
@@ -225,14 +281,16 @@ pub(crate) fn needs_rendered_text(html: &str, content: &str) -> bool {
         || content.trim().is_empty()
 }
 
-fn render(url: &str, body: &CachedResponse) -> String {
+fn render(url: &str, body: &CachedResponse, section: &str, offset: usize, total: usize) -> String {
     let mut fields: Vec<(&str, ToonValue<'_>)> = Vec::new();
     fields.push(("url", ToonValue::Str(url)));
     fields.push(("title", ToonValue::Str(&body.title)));
     if !body.description.is_empty() {
         fields.push(("description", ToonValue::Str(&body.description)));
     }
-    fields.push(("content", ToonValue::Block(&body.content)));
+    fields.push(("content", ToonValue::Block(section)));
+    fields.push(("offset", ToonValue::Int(offset as i64)));
+    fields.push(("lines", ToonValue::Int(total as i64)));
     let mut links = String::new();
     for (index, link) in body.links.iter().enumerate() {
         if index > 0 {
@@ -761,8 +819,10 @@ impl BrowserSession {
                 .await
                 .map_err(|error| format!("fetch_url read body: {error}"))?
             {
-                if body.len().saturating_add(chunk.len()) > MAX_RAW_BYTES {
-                    return Err("fetch_url response exceeded 8 MB.".into());
+                if body.len().saturating_add(chunk.len()) > MAX_RESPONSE_BYTES {
+                    return Err(format!(
+                        "fetch_url response exceeded {MAX_RESPONSE_TOKENS} tokens."
+                    ));
                 }
                 body.extend_from_slice(&chunk);
             }
@@ -914,7 +974,15 @@ fn parse_args_str(arguments: &str) -> Result<FetchArgs, String> {
         .and_then(Value::as_str)
         .ok_or_else(|| r"fetch_url requires a string `url`.".to_string())?
         .to_string();
-    Ok(FetchArgs { url })
+    let offset = value
+        .get("offset")
+        .and_then(Value::as_u64)
+        .map(|value| value as usize);
+    let limit = value
+        .get("limit")
+        .and_then(Value::as_u64)
+        .map(|value| value as usize);
+    Ok(FetchArgs { url, offset, limit })
 }
 
 fn now_secs() -> u64 {
@@ -929,18 +997,17 @@ fn cache_root(app: Option<&tauri::AppHandle>) -> Option<std::path::PathBuf> {
     super::tool_cache_dir(app, "fetch-url")
 }
 
-fn cache_key(canonical: &str, cap: u64) -> String {
+fn cache_key(canonical: &str) -> String {
     use std::collections::hash_map::DefaultHasher;
     use std::hash::{Hash, Hasher};
     let mut hasher = DefaultHasher::new();
     canonical.hash(&mut hasher);
-    cap.hash(&mut hasher);
     format!("{:016x}.json", hasher.finish())
 }
 
-fn read_cache(app: Option<&tauri::AppHandle>, canonical: &str, cap: u64) -> Option<CachedResponse> {
+fn read_cache(app: Option<&tauri::AppHandle>, canonical: &str) -> Option<CachedResponse> {
     let root = cache_root(app)?;
-    let path = root.join(cache_key(canonical, cap));
+    let path = root.join(cache_key(canonical));
     let raw = std::fs::read_to_string(&path).ok()?;
     let cached: CachedResponse = serde_json::from_str(&raw).ok()?;
     if now_secs().saturating_sub(cached.cached_at_secs) > CACHE_TTL_SECS {
@@ -949,9 +1016,9 @@ fn read_cache(app: Option<&tauri::AppHandle>, canonical: &str, cap: u64) -> Opti
     Some(cached)
 }
 
-fn write_cache(app: Option<&tauri::AppHandle>, canonical: &str, cap: u64, cached: &CachedResponse) {
+fn write_cache(app: Option<&tauri::AppHandle>, canonical: &str, cached: &CachedResponse) {
     let Some(root) = cache_root(app) else { return };
-    let path = root.join(cache_key(canonical, cap));
+    let path = root.join(cache_key(canonical));
     let Ok(text) = serde_json::to_string(cached) else {
         return;
     };

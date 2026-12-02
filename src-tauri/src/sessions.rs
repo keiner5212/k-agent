@@ -161,6 +161,7 @@ pub struct ReadSessionFileRevisionInput {
 #[serde(rename_all = "camelCase")]
 pub struct SessionFileRevision {
     pub content: String,
+    pub found: bool,
 }
 
 #[derive(Debug, Error)]
@@ -971,12 +972,18 @@ pub async fn read_session_file_revision(
         }
         let rel = format!("files/{call_id}.{side}");
         let path = session_dir(&handle, &input.session_id)?.join(safe_rel_path(&rel)?);
-        let content = if path.exists() {
-            std::fs::read_to_string(&path).map_err(|e| SessionError::Io(e.to_string()))?
-        } else {
-            String::new()
-        };
-        Ok(SessionFileRevision { content })
+        if !path.exists() {
+            return Ok(SessionFileRevision {
+                content: String::new(),
+                found: false,
+            });
+        }
+        let content =
+            std::fs::read_to_string(&path).map_err(|e| SessionError::Io(e.to_string()))?;
+        Ok(SessionFileRevision {
+            content,
+            found: true,
+        })
     })
     .await
     .map_err(|e| SessionError::Io(e.to_string()))?

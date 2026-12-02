@@ -82,6 +82,7 @@ export type PendingQuestionState = {
 export type ToolDisplay = {
   kind?: string;
   path?: string;
+  pathChanges?: PathChange[];
   startLine?: number;
   endLine?: number;
   added?: number;
@@ -100,6 +101,12 @@ export type ToolDiagnostic = {
   line: number;
   severity: string;
   message: string;
+};
+
+export type PathChange = {
+  path: string;
+  added: number;
+  removed: number;
 };
 
 export type ChatToolCall = {

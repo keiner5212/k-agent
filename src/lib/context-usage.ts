@@ -192,6 +192,15 @@ const FETCH_URL_TOOL_PARAMETERS = {
       description:
         "Public HTTPS URL. Only port 443. Credentials, IP literals, and private hostnames are refused.",
     },
+    offset: {
+      type: "integer",
+      description:
+        "1-based line to start at. Only for a cached response that does not fit in one call.",
+    },
+    limit: {
+      type: "integer",
+      description: "Max lines to return. Only for a cached response that does not fit in one call.",
+    },
   },
   required: ["url"],
 } as const;
@@ -321,8 +330,13 @@ const BACKGROUND_TOOL_PARAMETERS = {
       type: "string",
       description: "One command to keep until the turn ends. No &, nohup, or disown.",
     },
+    description: {
+      type: "string",
+      description:
+        "One short sentence: what this command does and why. Required on every call, including safe, allowed, and blocked commands.",
+    },
   },
-  required: ["command"],
+  required: ["command", "description"],
 } as const;
 
 const BASH_TOOL_PARAMETERS = {

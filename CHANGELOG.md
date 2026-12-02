@@ -26,12 +26,18 @@ had to live with it.
 - The background log follows the output. It jumped back to the top on every refresh.
 - The subagent window shows the model it runs on and the context it carries, and both update while it runs.
 - Linux no longer forces the WebKit compositor. The setting that turns the window animations off stays as it is.
+- A long chat keeps the space between the messages. The virtual window had no gap, so the bubbles sat against each other.
+- The change bar counts the lines a file really changed. A missing revision was read as an empty file, so a file that was still on disk counted as fully deleted.
+- The change bar lists every file a multi file patch touched, not only the first one.
+- `fetch_url` counts in tokens. The byte cap let through much more text than the token limit allowed.
 
 ### Added
 
 - Panics and webview errors are kept in `crash.log` in the app data dir. The app leaves the terminal, so there was nowhere to look.
 - The context breakdown opens. Every row of the context dialog shows what fills it: the system prompt, the tool definitions, the rules, the conversation.
 - The notes say not to read the file to know what is in it, and to clear out the bullets that no longer apply.
+- `fetch_url` caches the whole response for 6 hours. A response that does not fit stays in the cache, and the error names the `offset` and `limit` to read it in sections.
+- The `background` tool takes a `description` like `bash` does. The tool row says what the command does instead of only that it stops with the turn.
 
 ## [0.2.9] - 2026-11-24
 

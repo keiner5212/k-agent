@@ -5,3 +5,4 @@
 - React gives every handler its own `defaultPrevented`. A handler bound in two places in the tree needs `event.nativeEvent.defaultPrevented` to see that the first one already ran.
 - k-agent keeps panics and webview errors in `crash.log` in the app data dir. The app leaves the terminal, so that file is the only crash record.
 - `fetch_url` resolves the host and refuses a private address, and the WebKit renderer is skipped for a host that is not public.
+- A file revision that does not exist is not an empty file. The change bar counts a net only when the revision exists and holds that one path.

@@ -448,7 +448,10 @@ const ToolCallsBlock = ({
               ? argString(call, "agent") || toonFieldValue(call.output ?? "", "agent")
               : "";
           const omitted = Boolean(call.id && omittedCallIds?.has(call.id));
-          const bashDescription = call.name === "bash" ? argString(call, "description") : "";
+          const bashDescription =
+            call.name === "bash" || call.name === "background"
+              ? argString(call, "description")
+              : "";
           const runningCall = callIsRunning(call, pending);
           const canOpen =
             call.name === "bash" ||

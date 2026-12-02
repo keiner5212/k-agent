@@ -3143,6 +3143,8 @@ button.change-bar__stat:focus-visible {
   top: 0;
   left: 0;
   width: 100%;
+  /* The window has no flex gap, so the spacing lives in the measured item. */
+  padding-bottom: var(--space-3);
 }
 
 .chat-thread__tail {

@@ -445,6 +445,17 @@ pub struct ToolDisplay {
     pub diagnostics: Option<Vec<ToolDiagnostic>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub child_session_id: Option<String>,
+    /// The lines each touched path changed in this call.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub path_changes: Vec<PathChange>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PathChange {
+    pub path: String,
+    pub added: u32,
+    pub removed: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
