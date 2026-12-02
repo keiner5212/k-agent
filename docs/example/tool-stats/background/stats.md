@@ -20,7 +20,7 @@ memory the host process held while it ran.
 
 | Wall time | CPU time (user + sys) | Host process RSS (during call) |
 |---|---|---|
-| **41 ms** (41593 us) | 1 ms user + 0 ms sys | before: 74908 KiB, after: 74908 KiB, delta: +0 KiB, lifetime peak: 133284 KiB |
+| **42 ms** (42580 us) | 1 ms user + 0 ms sys | before: 66628 KiB, after: 66628 KiB, delta: +0 KiB, lifetime peak: 137720 KiB |
 
 RSS is sampled via `/proc/self/status` on Linux or `ps -o rss=` on
 macOS, immediately before and after the call. The delta reflects

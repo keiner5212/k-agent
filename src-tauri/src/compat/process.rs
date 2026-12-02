@@ -96,6 +96,24 @@ pub fn kill_tree(pid: u32) {
     }
 }
 
+/// Stop a process group. The group leader is the pid of the child that leads it.
+pub fn terminate_group(pid: u32) {
+    #[cfg(unix)]
+    {
+        unsafe {
+            libc::kill(-(pid as i32), libc::SIGTERM);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        unsafe {
+            libc::kill(-(pid as i32), libc::SIGKILL);
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        kill_tree(pid);
+    }
+}
+
 /// Kill every process the app started.
 pub fn kill_own_process_group() {
     #[cfg(unix)]

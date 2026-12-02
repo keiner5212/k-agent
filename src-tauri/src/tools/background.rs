@@ -16,7 +16,7 @@ use super::{
 
 pub const NAME: &str = "background";
 
-const DESCRIPTION: &str = "Start one command in the workspace and keep it running until this turn ends, then kill it. Use this for a dev server or preview. Do not use bash for that. Do not append &, nohup, or disown. The command is the process itself, for example `npm run dev`. Returns the pid and output from the first 1200ms. The process is killed when the turn ends. Do not kill that pid. Do not use bash to stop it.";
+const DESCRIPTION: &str = "Start one command in the workspace and keep it running until this turn ends, then kill it. `description` is required on every call: one short sentence, what this command does and why. Use this for a dev server or preview. Do not use bash for that. Do not append &, nohup, or disown. The command is the process itself, for example `npm run dev`. Returns the pid and output from the first 1200ms. The process is killed when the turn ends. Do not kill that pid. Do not use bash to stop it.";
 
 const STARTUP_WAIT: Duration = Duration::from_millis(1200);
 const LOG_CAP: usize = 256 * 1024;
@@ -134,9 +134,14 @@ impl Tool for BackgroundTool {
                         "type": "string",
                         "minLength": 1,
                         "description": "One command to keep running until the turn ends. No &, nohup, or disown."
+                    },
+                    "description": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "One short sentence: what this command does and why. Required on every call, including safe, allowed, and blocked commands."
                     }
                 },
-                "required": ["command"]
+                "required": ["command", "description"]
             }),
         }
     }
@@ -157,6 +162,15 @@ impl Tool for BackgroundTool {
 
 pub async fn execute_async(arguments: &str, ctx: &ToolContext<'_>) -> ToolOutcome {
     let args: Value = serde_json::from_str(arguments).unwrap_or(Value::Null);
+    let description = args
+        .get("description")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if description.is_empty() {
+        return error_outcome("background: `description` is required.");
+    }
     let Some(command) = args.get("command").and_then(Value::as_str) else {
         return error_outcome("background requires a string `command`.");
     };
@@ -455,6 +469,40 @@ pub fn stop_all() {
         Err(poisoned) => std::mem::take(&mut *poisoned.into_inner()),
     };
     drop(procs);
+}
+
+/// Stop the processes of one session only.
+pub fn stop_session(session_id: &str) {
+    let kept = match registry().lock() {
+        Ok(mut procs) => {
+            let mut kept = Vec::new();
+            let mut stopped = Vec::new();
+            for live in procs.drain(..) {
+                if live.session_id == session_id {
+                    stopped.push(live);
+                } else {
+                    kept.push(live);
+                }
+            }
+            *procs = kept;
+            stopped
+        }
+        Err(poisoned) => {
+            let mut guard = poisoned.into_inner();
+            let mut kept = Vec::new();
+            let mut stopped = Vec::new();
+            for live in guard.drain(..) {
+                if live.session_id == session_id {
+                    stopped.push(live);
+                } else {
+                    kept.push(live);
+                }
+            }
+            *guard = kept;
+            stopped
+        }
+    };
+    drop(kept);
 }
 
 #[derive(serde::Serialize)]

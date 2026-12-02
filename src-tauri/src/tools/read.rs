@@ -361,7 +361,7 @@ fn render_image(path: &Path, rel: &str, kind: ImageKind) -> ToolOutcome {
         }
     };
     let original = (image.width(), image.height());
-    let thumb = fit_image(image);
+    let thumb = crate::utils::image::fit_aspect_ratio(fit_image(image));
     let (scaled_w, scaled_h) = (thumb.width(), thumb.height());
     let mut encoded = Vec::with_capacity(bytes.len().min(64 * 1024));
     if let Err(error) = thumb.write_to(&mut Cursor::new(&mut encoded), ImageFormat::Png) {

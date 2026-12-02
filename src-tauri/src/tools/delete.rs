@@ -172,6 +172,11 @@ fn apply_delete(target: &DeleteTarget) -> ToolOutcome {
             path: Some(rel.clone()),
             status: Some("ok".into()),
             lines_removed: Some(lines),
+            path_changes: vec![super::PathChange {
+                path: rel.clone(),
+                added: 0,
+                removed: lines,
+            }],
             ..ToolDisplay::default()
         },
         snapshot: None,

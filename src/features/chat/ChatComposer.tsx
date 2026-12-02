@@ -167,8 +167,9 @@ export const ChatComposer = (): ReactNode => {
 
   const handlePaste = useCallback(
     (event: ClipboardEvent<HTMLElement>) => {
-      if (event.defaultPrevented || shellMode || !canAttach) return;
       const native = event.nativeEvent;
+      // React gives every handler its own defaultPrevented. The native event carries the real one.
+      if (native.defaultPrevented || shellMode || !canAttach) return;
       const files = collectClipboardFiles(native);
       const paths = files.length > 0 ? [] : clipboardLocalPaths(native);
       if (files.length > 0 || paths.length > 0) {

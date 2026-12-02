@@ -53,7 +53,7 @@ export const CHAT_TOOL_DESCRIPTIONS: Record<AgentToolId, string> = {
   delete:
     "Delete a file or empty directory. Outside the workspace, waits for the user to allow or deny. The deleted file's line count is subtracted from the context counter.",
   fetch_url:
-    "Read one public page as title, short text (16000 characters), and up to 8 links. HTTPS by default. Repeat URLs within 1 hour come from cache. A short script shell is rendered once. Do not fetch that URL again to get more text. Loopback and private hosts stay blocked. Use after internet_search, or when a URL is already known.",
+    "Read one public page or text file. One call returns at most 100000 tokens, or the tokens left in the context of this agent or subagent, whichever is smaller. A response that does not fit is cached and the error says how to read it in sections with offset and limit. HTML pages come back as title, short text, and up to 8 links. Text files come back as the file content. HTTPS by default. Repeat URLs within 6 hours come from cache. A short script shell is rendered once. Do not fetch that URL again to get more text. Loopback and private hosts stay blocked. Use after internet_search, or when a URL is already known.",
   internet_search:
     "Find current public URLs. Snippets are at most 160 characters. Do not answer from a snippet. Call fetch_url on the one best URL before you answer. Do not fetch every result. Repeat queries within 1 hour come from cache.",
   page_shot:

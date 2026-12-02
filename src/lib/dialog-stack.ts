@@ -8,6 +8,7 @@ type DialogEntry = {
 
 const stack: DialogEntry[] = [];
 const listeners = new Set<() => void>();
+let openPopovers = 0;
 
 const emit = (): void => {
   for (const listener of listeners) listener();
@@ -42,9 +43,18 @@ export const markDialogClosing = (id: string): void => {
   const entry = stack.find((item) => item.id === id);
   if (!entry || entry.closing) return;
   entry.closing = true;
+  emit();
 };
 
-export const topDialogId = (): string | null => stack[stack.length - 1]?.id ?? null;
+// A dialog that is fading out is not the top one. The dialog under it takes over at once.
+export const topDialogId = (): string | null => {
+  for (let index = stack.length - 1; index >= 0; index -= 1) {
+    const entry = stack[index];
+    if (!entry || entry.closing) continue;
+    return entry.id;
+  }
+  return null;
+};
 
 export const hasOpenDialogs = (): boolean => stack.some((entry) => !entry.closing);
 
@@ -69,3 +79,13 @@ export const closeAllDialogs = (): void => {
   }
   for (const close of handlers) close();
 };
+
+// A popover lives outside the dialog surface. It takes the first Escape.
+export const registerPopover = (): (() => void) => {
+  openPopovers += 1;
+  return () => {
+    openPopovers = Math.max(0, openPopovers - 1);
+  };
+};
+
+export const hasOpenPopover = (): boolean => openPopovers > 0;

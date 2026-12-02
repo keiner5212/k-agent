@@ -113,7 +113,7 @@ App data dir:
 - `master.key` (mode 0600) via `secret.rs`
 - `provider-keys.json` (`enc:v1:` blobs keyed by provider id, mode 0600)
 - `mcp-secrets.json` (`enc:v1:` blobs keyed by MCP server id, mode 0600)
-- `cache/fetch-url/` and `cache/internet-search/` (tool HTTP cache, 1 hour TTL)
+- `cache/fetch-url/` (tool HTTP cache, 6 hour TTL) and `cache/internet-search/` (1 hour TTL)
 - `sessions.json` (thin index: `activeSessionId` plus `{id,title,preview,updatedAt}`)
 - `sessions/{id}/session.json` (messages; no attachment blobs; `toolRounds` only)
 - `sessions/{id}/generated-headers.json` (generated header values for that chat)
@@ -237,6 +237,11 @@ The README template below covers docs and the `cargo test --test tools_examples`
 - Bad persisted JSON: sanitizer falls back to defaults / clamps.
 - Stored `maxWorkerCores` above this machine: clamp on hydrate.
 - Prefer `Result` / `{ error }` over panics or empty catch.
+
+## System prompt docs
+
+- `docs/example/system-prompt.md` and `docs/example/system-prompt.html` mirror the system prompt the app sends. Update both when a prompt section changes.
+- The prompt lives in `src/lib/agent-system.ts` (main chat) and `src-tauri/src/agent_prompt.rs` (subagent). Keep the two in sync.
 
 ## Performance
 

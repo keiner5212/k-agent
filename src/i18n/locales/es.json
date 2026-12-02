@@ -1282,6 +1282,8 @@
       "diagramTitle": "Diagrama",
       "taskChat": "Chat del subagente",
       "taskParent": "Agente padre",
+      "taskModelUnknown": "Modelo desconocido",
+      "taskContext": "{{used}} de {{window}} de contexto",
       "taskMissing": "Este chat del subagente ya no esta.",
       "outputTitle": "Salida de la herramienta",
       "tokenHint": "Unos {{count}} tokens",

@@ -419,6 +419,10 @@ const invokeWithTimeout = async <T>(command: string, ms: number): Promise<T> => 
 
 let persistQueue: Promise<void> = Promise.resolve();
 
+// A queued message that cannot start is retried a few times, then it waits for the user.
+const QUEUE_MAX_ATTEMPTS = 3;
+const queueAttempts = new Map<string, number>();
+
 const persistSnapshot = (snapshot: SessionsSnapshot): void => {
   if (!isTauri()) return;
   const payload = persistableSnapshot(snapshot);
@@ -1601,12 +1605,14 @@ export const useSessionsStore = create<SessionsStore>((set, get) => ({
   },
 
   removeQueued: (id) => {
+    queueAttempts.delete(id);
     set({ queued: get().queued.filter((item) => item.id !== id) });
   },
 
   editQueued: (id) => {
     const item = get().queued.find((entry) => entry.id === id);
     if (!item) return;
+    queueAttempts.delete(id);
     const composer = useComposerStore.getState();
     composer.setValue(item.text);
     if (item.attachments && item.attachments.length > 0) {
@@ -1620,7 +1626,11 @@ export const useSessionsStore = create<SessionsStore>((set, get) => ({
 
   flushQueued: () => {
     const queued = get().queued;
-    const next = queued.find((item) => !isSessionBusy(get(), item.sessionId));
+    const next = queued.find(
+      (item) =>
+        !isSessionBusy(get(), item.sessionId) &&
+        (queueAttempts.get(item.id) ?? 0) < QUEUE_MAX_ATTEMPTS,
+    );
     if (!next) return;
     set({ queued: queued.filter((item) => item.id !== next.id) });
     const started =
@@ -1629,10 +1639,21 @@ export const useSessionsStore = create<SessionsStore>((set, get) => ({
         : get().send(next.text, next.sessionId, next.attachments);
     void started.then(
       (ok) => {
-        if (ok) return;
+        if (ok) {
+          queueAttempts.delete(next.id);
+          return;
+        }
+        // A queued message that cannot start stays in the queue. Retrying it in a
+        // loop would starve the event loop and freeze the window.
+        const attempts = (queueAttempts.get(next.id) ?? 0) + 1;
+        queueAttempts.set(next.id, attempts);
         const current = get().queued;
         if (!current.some((item) => item.id === next.id)) {
           set({ queued: [next, ...current] });
+        }
+        if (attempts >= QUEUE_MAX_ATTEMPTS) {
+          console.warn("queued message could not start and stays queued", next.id);
+          return;
         }
         if (!isSessionBusy(get(), next.sessionId)) get().flushQueued();
       },

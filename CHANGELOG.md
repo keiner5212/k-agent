@@ -8,6 +8,37 @@ section. The release draft uses that section as its body.
 The entries say what changed and why it mattered, in the words of the person who
 had to live with it.
 
+## [0.3.0] - 2026-12-02
+
+### Fixed
+
+- A pasted image lands once. The composer handled the same paste twice, and the clipboard handed the same file over under two names.
+- A pasted file keeps a name you can tell apart. Everything arrived as `image.png`.
+- Choosing an option in a dropdown no longer closes the dialog. The menu sits outside the dialog surface, so the outside click read it as a click on the scrim.
+- The dialog under the one in front comes back as soon as the front one starts to close, and it no longer takes the focus back.
+- Escape inside a dropdown closes the dropdown first.
+- `fetch_url` reads a text file, not only a page. A `.txt`, a `.json`, or a `.ts` comes back as its content.
+- `fetch_url` has a token limit instead of a byte limit. It takes up to 200000 tokens, or what is left in the context of the agent that asked, and it says so when the page does not fit.
+- An interrupt kills the command and everything it started. A bash call that outlived the timeout used to leave its children running.
+- An interrupt ends the turn at once. A tool that never returned used to keep the chat busy.
+- A page shot and an image from `read` fit the ratio a provider accepts. An extreme strip used to fail every later message in the chat.
+- A queued message that cannot start stays in the queue. Retrying it in a loop used to freeze the window.
+- The background log follows the output. It jumped back to the top on every refresh.
+- The subagent window shows the model it runs on and the context it carries, and both update while it runs.
+- Linux no longer forces the WebKit compositor. The setting that turns the window animations off stays as it is.
+- A long chat keeps the space between the messages. The virtual window had no gap, so the bubbles sat against each other.
+- The change bar counts the lines a file really changed. A missing revision was read as an empty file, so a file that was still on disk counted as fully deleted.
+- The change bar lists every file a multi file patch touched, not only the first one.
+- `fetch_url` counts in tokens. The byte cap let through much more text than the token limit allowed.
+
+### Added
+
+- Panics and webview errors are kept in `crash.log` in the app data dir. The app leaves the terminal, so there was nowhere to look.
+- The context breakdown opens. Every row of the context dialog shows what fills it: the system prompt, the tool definitions, the rules, the conversation.
+- The notes say not to read the file to know what is in it, and to clear out the bullets that no longer apply.
+- `fetch_url` caches the whole response for 6 hours. A response that does not fit stays in the cache, and the error names the `offset` and `limit` to read it in sections.
+- The `background` tool takes a `description` like `bash` does. The tool row says what the command does instead of only that it stops with the turn.
+
 ## [0.2.9] - 2026-11-24
 
 ### Fixed

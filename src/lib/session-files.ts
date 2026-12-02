@@ -8,6 +8,9 @@ export type SessionChangedFile = {
   callId: string;
   firstCallId: string;
   deleted: boolean;
+  /** The revision of that call holds this path alone, so the net is exact. */
+  firstSingle: boolean;
+  lastSingle: boolean;
 };
 
 const escapeRegex = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -53,12 +56,19 @@ export const readSessionFileRevision = (
   callId: string,
   side: "before" | "after",
 ) =>
-  invoke<{ content: string }>("read_session_file_revision", {
+  invoke<{ content: string; found: boolean }>("read_session_file_revision", {
     input: { sessionId, callId, side },
   });
 
 const isActionOk = (display: ToolDisplay | undefined): display is ToolDisplay =>
-  display?.kind === "action" && display.status === "ok" && Boolean(display.path);
+  display?.kind === "action" && display.status === "ok";
+
+/** Every path a call touched, with the lines it changed. */
+const touchedPaths = (display: ToolDisplay): { path: string; added: number; removed: number }[] => {
+  if (display.pathChanges && display.pathChanges.length > 0) return display.pathChanges;
+  if (!display.path) return [];
+  return [{ path: display.path, added: display.added ?? 0, removed: display.removed ?? 0 }];
+};
 
 type PathState = {
   added: number;
@@ -66,6 +76,8 @@ type PathState = {
   callId: string;
   firstCallId: string;
   deleted: boolean;
+  firstSingle: boolean;
+  lastSingle: boolean;
 };
 
 export const netLineChange = (
@@ -129,33 +141,42 @@ export const collectSessionChanges = (messages: ChatMessage[]): SessionChangedFi
   for (const message of messages) {
     for (const round of message.toolRounds ?? []) {
       for (const call of round.calls ?? []) {
-        if (!isActionOk(call.display) || !call.display.path || !call.id) continue;
-        const path = call.display.path;
-        let state = byPath.get(path);
-        if (!state) {
-          state = {
-            added: 0,
-            removed: 0,
-            callId: call.id,
-            firstCallId: call.id,
-            deleted: false,
-          };
-          byPath.set(path, state);
-        }
-        if (call.name === "delete") {
-          state.removed += call.display.linesRemoved ?? 0;
-          state.deleted = true;
-        } else {
-          if (state.deleted) {
-            state.added = 0;
-            state.removed = 0;
-            state.deleted = false;
-            state.firstCallId = call.id;
+        if (!isActionOk(call.display) || !call.id) continue;
+        const paths = touchedPaths(call.display);
+        if (paths.length === 0) continue;
+        const single = paths.length === 1;
+        for (const touched of paths) {
+          const path = touched.path;
+          let state = byPath.get(path);
+          if (!state) {
+            state = {
+              added: 0,
+              removed: 0,
+              callId: call.id,
+              firstCallId: call.id,
+              deleted: false,
+              firstSingle: single,
+              lastSingle: single,
+            };
+            byPath.set(path, state);
           }
-          state.added += call.display.added ?? 0;
-          state.removed += call.display.removed ?? 0;
+          if (call.name === "delete") {
+            state.removed += call.display.linesRemoved ?? 0;
+            state.deleted = true;
+          } else {
+            if (state.deleted) {
+              state.added = 0;
+              state.removed = 0;
+              state.deleted = false;
+              state.firstCallId = call.id;
+              state.firstSingle = single;
+            }
+            state.added += touched.added;
+            state.removed += touched.removed;
+          }
+          state.callId = call.id;
+          state.lastSingle = single;
         }
-        state.callId = call.id;
       }
     }
   }
@@ -168,5 +189,7 @@ export const collectSessionChanges = (messages: ChatMessage[]): SessionChangedFi
       callId: state.callId,
       firstCallId: state.firstCallId,
       deleted: state.deleted,
+      firstSingle: state.firstSingle,
+      lastSingle: state.lastSingle,
     }));
 };

@@ -93,7 +93,7 @@ const fileToBase64 = async (file: File): Promise<string> => {
 
 const pushUniqueFile = (files: File[], seen: Set<string>, file: File | null): void => {
   if (!file) return;
-  const key = `${file.name}:${file.size}:${file.type}:${file.lastModified}`;
+  const key = `${file.name}:${file.size}:${file.type}`;
   if (seen.has(key)) return;
   seen.add(key);
   files.push(file);
@@ -112,6 +112,8 @@ export const collectClipboardFiles = (event: { clipboardData: DataTransfer | nul
       pushUniqueFile(files, seen, item.getAsFile());
     }
   }
+  // The same file shows up in items and in files. One source is enough.
+  if (files.length > 0) return files;
   const list = data.files;
   if (list) {
     for (let index = 0; index < list.length; index += 1) {
@@ -266,21 +268,63 @@ const readTauriClipboardImage = async (): Promise<File | null> => {
   }
 };
 
+const GENERIC_PASTE_NAMES = new Set([
+  "image",
+  "image.png",
+  "image.jpg",
+  "image.jpeg",
+  "image.gif",
+  "image.webp",
+  "blob",
+]);
+
+const pastedFileName = (file: File, index: number): string => {
+  const name = file.name.trim();
+  if (name.length === 0) return `pasted-${index + 1}.png`;
+  if (!GENERIC_PASTE_NAMES.has(name.toLowerCase())) return name;
+  const dot = name.lastIndexOf(".");
+  const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : "png";
+  return `pasted-${index + 1}.${ext}`;
+};
+
+const PASTED_BYTE_LIMITS: readonly (readonly [string, number])[] = [
+  ["image/", 20 * 1024 * 1024],
+  ["video/", 20 * 1024 * 1024],
+  ["audio/", 20 * 1024 * 1024],
+  ["application/pdf", 32 * 1024 * 1024],
+  ["application/vnd.openxmlformats", 15 * 1024 * 1024],
+  ["text/", 2 * 1024 * 1024],
+];
+
+const pastedByteLimit = (file: File): number => {
+  const type = file.type.toLowerCase();
+  for (const [prefix, limit] of PASTED_BYTE_LIMITS) {
+    if (type.startsWith(prefix)) return limit;
+  }
+  return 2 * 1024 * 1024;
+};
+
 export const prepareFileAttachments = async (
   files: File[],
   allowedTypes: AttachmentKind[],
 ): Promise<PrepareAttachmentsResult> => {
   if (files.length === 0) return { attachments: [], errors: [] };
-  const blobs = await Promise.all(
-    files.map(async (file) => ({
-      name: file.name || "clipboard.png",
-      mime: file.type || undefined,
-      data: await fileToBase64(file),
-    })),
-  );
-  return invoke<PrepareAttachmentsResult>("prepare_chat_attachments", {
+  const errors: { name: string; code: AttachmentErrorCode }[] = [];
+  const blobs: { name: string; mime?: string; data: string }[] = [];
+  for (const [index, file] of files.entries()) {
+    const name = pastedFileName(file, index);
+    // The webview holds the file, the base64 copy and the IPC payload at once.
+    if (file.size > pastedByteLimit(file)) {
+      errors.push({ name, code: "tooLarge" });
+      continue;
+    }
+    blobs.push({ name, mime: file.type || undefined, data: await fileToBase64(file) });
+  }
+  if (blobs.length === 0) return { attachments: [], errors };
+  const result = await invoke<PrepareAttachmentsResult>("prepare_chat_attachments", {
     input: { blobs, allowedTypes },
   });
+  return { attachments: result.attachments, errors: [...errors, ...result.errors] };
 };
 
 export const prepareClipboardImageAttachments = async (

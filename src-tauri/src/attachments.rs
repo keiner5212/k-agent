@@ -141,6 +141,14 @@ fn file_name(path: &str) -> String {
 
 fn read_path(path: &str, allowed: &[String]) -> Result<ChatAttachment, &'static str> {
     let name = file_name(path);
+    let Some((kind, _mime)) = kind_from_ext(&name) else {
+        return Err("unsupported");
+    };
+    match std::fs::metadata(path) {
+        Ok(metadata) if metadata.len() > max_bytes(kind) => return Err("tooLarge"),
+        Ok(_) => {}
+        Err(_) => return Err("unreadable"),
+    }
     let bytes = std::fs::read(path).map_err(|_| "unreadable")?;
     build_attachment(&name, None, bytes, allowed)
 }
