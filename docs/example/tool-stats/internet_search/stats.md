@@ -20,7 +20,7 @@ memory the host process held while it ran.
 
 | Wall time | CPU time (user + sys) | Host process RSS (during call) |
 |---|---|---|
-| **1802 ms** (1802724 us) | 1000 ms user + 1 ms sys | before: 72052 KiB, after: 74748 KiB, delta: +2696 KiB, lifetime peak: 133284 KiB |
+| **1333 ms** (1333533 us) | 496 ms user + 7 ms sys | before: 63372 KiB, after: 66468 KiB, delta: +3096 KiB, lifetime peak: 137720 KiB |
 
 RSS is sampled via `/proc/self/status` on Linux or `ps -o rss=` on
 macOS, immediately before and after the call. The delta reflects
@@ -42,7 +42,7 @@ at runtime; see `src-tauri/src/tools/glob.rs`.
 
 | Bytes | Chars | Lines | Tokens (chars/4) |
 |---|---|---|---|
-| 2393 | 2360 | 5 | 590 |
+| 2653 | 2623 | 5 | 656 |
 
 ## Target
 

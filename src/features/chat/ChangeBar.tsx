@@ -13,6 +13,9 @@ import {
 } from "@/lib/session-files";
 import { selectActiveMessages, useSessionsStore } from "@/lib/sessions";
 
+// A revision of a call that touched several files holds them all in one file.
+const MULTI_FILE_MARKER = "===== ";
+
 export const ChangeBar = (): ReactNode => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -41,9 +44,19 @@ export const ChangeBar = (): ReactNode => {
         }
         try {
           const before = await readSessionFileRevision(sessionId, file.firstCallId, "before");
+          // A deleted file has no after revision. That is a real empty file.
           const after = file.deleted
-            ? { content: "" }
+            ? { content: "", found: true }
             : await readSessionFileRevision(sessionId, file.callId, "after");
+          // A missing revision is not an empty file, and a revision of a
+          // multi file call holds several files. The net would be wrong.
+          const mixed =
+            before.content.startsWith(MULTI_FILE_MARKER) ||
+            after.content.startsWith(MULTI_FILE_MARKER);
+          if (!before.found || !after.found || mixed || !file.firstSingle || !file.lastSingle) {
+            next.push(file);
+            continue;
+          }
           const net = netLineChange(before.content, after.content);
           if (net.added === 0 && net.removed === 0) continue;
           next.push({ ...file, added: net.added, removed: net.removed });
@@ -67,7 +80,7 @@ export const ChangeBar = (): ReactNode => {
       const [before, after] = await Promise.all([
         readSessionFileRevision(sessionId, file.firstCallId, "before"),
         file.deleted
-          ? Promise.resolve({ content: "" })
+          ? Promise.resolve({ content: "", found: true })
           : readSessionFileRevision(sessionId, file.callId, "after"),
       ]);
       const packed = (await runDiffLinesJob(before.content, after.content)).value;

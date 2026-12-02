@@ -416,11 +416,17 @@ fn apply_files(ctx: &ToolContext<'_>, files: &[PatchFile]) -> ToolOutcome {
     let mut added = 0u32;
     let mut removed = 0u32;
     let mut lines = Vec::new();
+    let mut path_changes = Vec::new();
     for item in &planned {
         let (add, rem) = line_add_remove(&item.before, &item.after);
         added += add;
         removed += rem;
         lines.push(item.rel.clone());
+        path_changes.push(super::PathChange {
+            path: item.rel.clone(),
+            added: add,
+            removed: rem,
+        });
     }
     let summary = lines.join("\n");
     let count = planned.len() as i64;
@@ -446,6 +452,7 @@ fn apply_files(ctx: &ToolContext<'_>, files: &[PatchFile]) -> ToolOutcome {
             status: Some("ok".into()),
             added: Some(added),
             removed: Some(removed),
+            path_changes,
             ..ToolDisplay::default()
         },
         snapshot,

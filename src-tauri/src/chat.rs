@@ -237,6 +237,7 @@ struct ChatCall<'a> {
     question_chunk: Option<&'a tauri::ipc::Channel<ChatChunk>>,
     agent_personalities: Arc<HashMap<String, String>>,
     child_session_id: Option<String>,
+    cancel_flag: Option<Arc<std::sync::atomic::AtomicBool>>,
 }
 
 fn personality_map(raw: HashMap<String, String>) -> Arc<HashMap<String, String>> {
@@ -2348,6 +2349,8 @@ async fn commit_tool_calls(
                 nested: call.nested.clone(),
                 question_chunk: call.question_chunk,
                 agent_personalities: Arc::clone(&call.agent_personalities),
+                context_room_tokens: Some(context_room_tokens(call, turns)),
+                cancel_flag: call.cancel_flag.clone(),
             };
             if let Err(message) = tools::gate_tool(&tool_ctx, &tc.name).await {
                 let persisted = denied_call(tc, &message);
@@ -2396,7 +2399,7 @@ async fn commit_tool_calls(
                     None,
                 )
         };
-        let outcome_text = tools::truncate_output(&raw_text);
+        let outcome_text = tools::truncate_output_for(&tc.name, &raw_text);
         let argument = tool_call_argument(&tc.name, &tc.arguments);
         let mut display = display;
         if tc.name == tools::SKILL_TOOL_NAME && !argument.is_empty() {
@@ -2558,6 +2561,17 @@ fn context_tokens(system: Option<&str>, turns: &[Turn], tool_count: usize) -> u6
     chars += tool_count as u64 * 800;
     chars += turns.iter().map(turn_chars).sum::<u64>();
     chars.div_ceil(4)
+}
+
+// Tokens left in the window of the agent or the subagent that is running this turn.
+fn context_room_tokens(call: &ChatCall<'_>, turns: &[Turn]) -> u64 {
+    let window = call
+        .model
+        .context_window
+        .filter(|value| *value > 0)
+        .unwrap_or(FALLBACK_CONTEXT_WINDOW);
+    let used = context_tokens(call.system, turns, call.tool_names.len());
+    window.saturating_sub(used)
 }
 
 fn turn_groups(turns: &[Turn]) -> Vec<(usize, usize)> {
@@ -2861,6 +2875,7 @@ async fn summarize_once(
         question_chunk: None,
         agent_personalities: no_personalities(),
         child_session_id: None,
+        cancel_flag: None,
     };
     let output = dispatch_with_retry(provider, &summary_call, None)
         .await
@@ -3130,6 +3145,7 @@ async fn send_message(
             question_chunk: call.question_chunk,
             agent_personalities: Arc::clone(&call.agent_personalities),
             child_session_id: call.child_session_id.clone(),
+            cancel_flag: call.cancel_flag.clone(),
         };
         child_feed_begin(call, &tool_rounds);
         let round_started = std::time::Instant::now();
@@ -3351,6 +3367,7 @@ pub async fn generate_session_title(
         question_chunk: None,
         agent_personalities: no_personalities(),
         child_session_id: None,
+        cancel_flag: None,
     };
     let title = normalize_generated_title(
         &send_message(
@@ -3589,6 +3606,7 @@ pub(crate) async fn complete_quiet(
         question_chunk: None,
         agent_personalities: no_personalities(),
         child_session_id: None,
+        cancel_flag: None,
     };
     let text = normalize_generated_text(
         &send_message(app, &provider, &call, None, session_id, QUIET_FLAGS, 0)
@@ -3630,6 +3648,7 @@ pub async fn generate_app_content(
         question_chunk: None,
         agent_personalities: no_personalities(),
         child_session_id: None,
+        cancel_flag: None,
     };
     let text = normalize_generated_text(
         &send_message(&app, &provider, &call, None, None, QUIET_FLAGS, 0)
@@ -4061,7 +4080,16 @@ pub(crate) async fn run_task(
     let child_session_id = if parent_id.is_empty() {
         None
     } else {
-        crate::sessions::begin_child_session(app, &parent_id, description, prompt, workspace).ok()
+        crate::sessions::begin_child_session(
+            app,
+            &parent_id,
+            description,
+            prompt,
+            workspace,
+            &provider_id,
+            &model_id,
+        )
+        .ok()
     };
     if let Some(id) = child_session_id.as_ref() {
         emit_tool_result(
@@ -4128,6 +4156,7 @@ pub(crate) async fn run_task(
         question_chunk: ctx.on_chunk,
         agent_personalities: Arc::clone(&ctx.agent_personalities),
         child_session_id: child_session_id.clone(),
+        cancel_flag: ctx.cancel_flag.clone(),
     };
     let feed_guard = child_session_id.clone().map(|id| {
         child_feed_open(app.clone(), id.clone());
@@ -4216,16 +4245,15 @@ fn task_model_choice(app: &AppHandle, scope: &tools::NestedScope) -> (String, St
 #[tauri::command]
 pub async fn send_chat_message(
     app: AppHandle,
-    cancel: tauri::State<'_, crate::CancelRegistry>,
     input: SendChatInput,
     on_chunk: tauri::ipc::Channel<ChatChunk>,
 ) -> Result<SendChatResult, ChatError> {
-    let (_cancel_guard, cancel_rx) = match input.session_id.clone() {
+    let (_cancel_guard, cancel_flag, cancel_rx) = match input.session_id.clone() {
         Some(id) => {
-            let (guard, rx) = crate::CancelHandle::new(cancel.inner(), id);
-            (Some(guard), Some(rx))
+            let (guard, flag, rx) = crate::CancelHandle::new(crate::cancel_registry(), id);
+            (Some(guard), Some(flag), Some(rx))
         }
-        None => (None, None),
+        None => (None, None, None),
     };
     let (provider, model) = load_provider_model(&app, &input.provider_id, &input.model_id).await?;
     let mut turns = normalize_turns(&input.messages, input.resume_confirmed);
@@ -4288,6 +4316,7 @@ pub async fn send_chat_message(
         question_chunk: None,
         agent_personalities: personality_map(input.agent_personalities.clone()),
         child_session_id: None,
+        cancel_flag: cancel_flag.clone(),
     };
     log_chat_config(&provider, &input, &call);
     let send_fut = send_message(

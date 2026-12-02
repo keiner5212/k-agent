@@ -2571,12 +2571,13 @@ dependencies = [
 
 [[package]]
 name = "k-agent"
-version = "0.2.9"
+version = "0.3.0"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
  "cairo-rs",
  "chrono",
+ "dirs",
  "dunce",
  "flate2",
  "fontdb",

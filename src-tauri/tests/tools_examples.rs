@@ -533,7 +533,11 @@ async fn dumps_tool_examples() {
             free_text: String::new(),
             skipped: false,
         }];
-        let call_id = ctx_docs.call_id.clone();
+        // The tool only waits when the question reached the chat.
+        let channel = tauri::ipc::Channel::new(|_body| Ok(()));
+        let mut ctx_ask = ToolContext::for_test(workspace_docs.clone(), parallelism);
+        ctx_ask.on_chunk = Some(&channel);
+        let call_id = ctx_ask.call_id.clone();
         let deliver = tokio::spawn({
             let answer = answer.clone();
             async move {
@@ -549,10 +553,10 @@ async fn dumps_tool_examples() {
             }
         });
         let (stats, outcome) =
-            measure(async { ask_user_execute_async(args, &ctx_docs).await }).await;
+            measure(async { ask_user_execute_async(args, &ctx_ask).await }).await;
         let _ = deliver.await;
         write_input(ASK_USER_TOOL_NAME, args);
-        write_stats(ASK_USER_TOOL_NAME, &stats, &outcome, &ctx_docs);
+        write_stats(ASK_USER_TOOL_NAME, &stats, &outcome, &ctx_ask);
     }
 
     // fetch_url: real public HTTPS page. When offline the response.toon
@@ -597,7 +601,7 @@ async fn dumps_tool_examples() {
 
     // background: exits during the startup window, so nothing is left running.
     {
-        let args = r#"{"command":"printf ok"}"#;
+        let args = r#"{"command":"printf ok","description":"Print ok and exit right away."}"#;
         let (stats, outcome) =
             measure(async { execute(BACKGROUND_TOOL_NAME, args, &ctx_docs).await }).await;
         write_input(BACKGROUND_TOOL_NAME, args);

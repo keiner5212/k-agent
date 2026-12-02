@@ -192,6 +192,15 @@ const FETCH_URL_TOOL_PARAMETERS = {
       description:
         "Public HTTPS URL. Only port 443. Credentials, IP literals, and private hostnames are refused.",
     },
+    offset: {
+      type: "integer",
+      description:
+        "1-based line to start at. Only for a cached response that does not fit in one call.",
+    },
+    limit: {
+      type: "integer",
+      description: "Max lines to return. Only for a cached response that does not fit in one call.",
+    },
   },
   required: ["url"],
 } as const;
@@ -321,8 +330,13 @@ const BACKGROUND_TOOL_PARAMETERS = {
       type: "string",
       description: "One command to keep until the turn ends. No &, nohup, or disown.",
     },
+    description: {
+      type: "string",
+      description:
+        "One short sentence: what this command does and why. Required on every call, including safe, allowed, and blocked commands.",
+    },
   },
-  required: ["command"],
+  required: ["command", "description"],
 } as const;
 
 const BASH_TOOL_PARAMETERS = {
@@ -642,44 +656,47 @@ export const conversationTokens = (
   vision: VisionModel | null = null,
 ): number => walkMessageTokens(messages, vision).conversation;
 
-export const estimateToolDefinitionTokens = (toolNames: readonly string[]): number => {
-  const parts: string[] = [];
-  for (const name of toolNames) {
-    if (!(AGENT_TOOL_IDS as readonly string[]).includes(name)) continue;
-    const id = name as AgentToolId;
-    parts.push(
-      JSON.stringify({
-        type: "function",
-        function: {
-          name: id,
-          description: CHAT_TOOL_DESCRIPTIONS[id],
-          parameters: TOOL_PARAMETERS[id],
-        },
-      }),
-    );
-  }
-  return estimateTokensFromText(parts.join("\n"));
-};
+const toolDefinitionObjects = (toolNames: readonly string[]): unknown[] =>
+  toolNames
+    .filter((name) => (AGENT_TOOL_IDS as readonly string[]).includes(name))
+    .map((name) => ({
+      type: "function",
+      function: {
+        name,
+        description: CHAT_TOOL_DESCRIPTIONS[name as AgentToolId],
+        parameters: TOOL_PARAMETERS[name as AgentToolId],
+      },
+    }));
 
-export const estimateMcpToolTokens = (servers: readonly McpServer[]): number => {
-  const parts: string[] = [];
+export const toolDefinitionText = (toolNames: readonly string[]): string =>
+  JSON.stringify(toolDefinitionObjects(toolNames), null, 2);
+
+export const estimateToolDefinitionTokens = (toolNames: readonly string[]): number =>
+  estimateTokensFromText(JSON.stringify(toolDefinitionObjects(toolNames)));
+
+const mcpToolObjects = (servers: readonly McpServer[]): unknown[] => {
+  const parts: unknown[] = [];
   for (const server of servers) {
     if (!server.enabled) continue;
     for (const tool of server.tools ?? []) {
-      parts.push(
-        JSON.stringify({
-          type: "function",
-          function: {
-            name: `mcp_${server.name}_${tool.name}`,
-            description: tool.description ?? "",
-            parameters: tool.inputSchema ?? { type: "object", properties: {} },
-          },
-        }),
-      );
+      parts.push({
+        type: "function",
+        function: {
+          name: `mcp_${server.name}_${tool.name}`,
+          description: tool.description ?? "",
+          parameters: tool.inputSchema ?? { type: "object", properties: {} },
+        },
+      });
     }
   }
-  return estimateTokensFromText(parts.join("\n"));
+  return parts;
 };
+
+export const mcpToolDefinitionText = (servers: readonly McpServer[]): string =>
+  JSON.stringify(mcpToolObjects(servers), null, 2);
+
+export const estimateMcpToolTokens = (servers: readonly McpServer[]): number =>
+  estimateTokensFromText(JSON.stringify(mcpToolObjects(servers)));
 
 export const loadedSkillNamesFromMessages = (messages: ChatMessage[]): string[] => {
   const names = new Set<string>();
@@ -694,6 +711,34 @@ export const loadedSkillNamesFromMessages = (messages: ChatMessage[]): string[] 
   }
   return [...names];
 };
+
+export const loadedSkillOutputs = (messages: ChatMessage[]): string[] => {
+  const outputs: string[] = [];
+  for (const message of messages) {
+    for (const round of roundsForTokens(message)) {
+      for (const call of round.calls) {
+        if (call.name !== "skill" || !call.output) continue;
+        outputs.push(call.output);
+      }
+    }
+  }
+  return outputs;
+};
+
+export const conversationText = (messages: ChatMessage[]): string =>
+  messages
+    .map((message) => {
+      const lines: string[] = [`${message.role}: ${message.content}`];
+      for (const round of roundsForTokens(message)) {
+        if (round.reasoning.length > 0) lines.push(`reasoning: ${round.reasoning}`);
+        if (round.content.length > 0) lines.push(`assistant: ${round.content}`);
+        for (const call of round.calls) {
+          lines.push(`tool ${call.name}\n${callArgsText(call)}\n${call.output ?? ""}`);
+        }
+      }
+      return lines.join("\n");
+    })
+    .join("\n\n");
 
 export const estimateLoadedSkillTokens = (
   messages: ChatMessage[],

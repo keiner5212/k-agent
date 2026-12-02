@@ -29,6 +29,9 @@ import { McpServersPanel } from "@/features/mcp-servers/McpServersPanel";
 import { SETTINGS_REGISTRY } from "./registry-data";
 import { SettingItem } from "./SettingItem";
 import { KeybindingField } from "./KeybindingField";
+import { isSettingItemVisible, type SettingsRuntime } from "./visibility";
+import { platform } from "@/lib/platform";
+import { useRenderingStore, useRestartPending } from "@/lib/rendering";
 import type { SettingsSectionDef } from "./registry";
 import type { KeybindingAction } from "@/types/settings";
 
@@ -98,19 +101,37 @@ export const SettingsDialog = ({ open, onOpenChange }: SettingsDialogProps): Rea
   const [activeTab, setActiveTab] = useState<SettingsTab>("general");
   const [query, setQuery] = useState("");
 
+  const gpus = useRenderingStore((state) => state.gpus);
+  const gpusDetecting = useRenderingStore((state) => state.detecting);
+  const restartPending = useRestartPending();
+
   const trimmed = query.trim().toLowerCase();
+
+  const runtime = useMemo<SettingsRuntime>(
+    () => ({
+      platform: platform(),
+      gpuCount: gpus.length,
+      gpusDetecting,
+      restartPending,
+    }),
+    [gpus.length, gpusDetecting, restartPending],
+  );
 
   const sections = useMemo(() => {
     const registry = import.meta.env.PROD
       ? SETTINGS_REGISTRY.filter((section) => section.id !== "debug")
       : SETTINGS_REGISTRY;
-    if (trimmed.length === 0) return registry;
-    return registry.flatMap((section) => {
+    const visible = registry.map((section) => ({
+      ...section,
+      items: section.items.filter((item) => isSettingItemVisible(item, runtime)),
+    }));
+    if (trimmed.length === 0) return visible;
+    return visible.flatMap((section) => {
       if (sectionMatchesQuery(section, trimmed, t)) return [section];
       const items = section.items.filter((item) => itemMatches(item, trimmed, t));
       return items.length > 0 ? [{ ...section, items }] : [];
     });
-  }, [trimmed, t]);
+  }, [trimmed, t, runtime]);
 
   const visibleTabs = TABS.filter((tab) => sections.some((section) => section.id === tab.id));
   const resolvedTab: SettingsTab = visibleTabs.some((tab) => tab.id === activeTab)

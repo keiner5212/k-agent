@@ -1166,6 +1166,12 @@ fn run_command(ctx: &ToolContext<'_>, command: &str) -> ToolOutcome {
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        // The child leads its own group, so a stop reaches everything it started.
+        process.process_group(0);
+    }
     apply_login_env(&mut process, &login);
     if prep.clear_proxy {
         clear_proxy_env(&mut process);
@@ -1204,14 +1210,19 @@ fn run_command(ctx: &ToolContext<'_>, command: &str) -> ToolOutcome {
     let mut last_emit_at = started;
     let status = loop {
         if started.elapsed() > TIMEOUT {
-            let _ = child.kill();
-            let _ = child.wait();
+            stop_child(&mut child);
             let _ = stdout_task.join();
             let _ = stderr_task.join();
             return error_outcome(&with_login_note(
                 "bash timed out after 30s.",
                 login.fallback.as_deref(),
             ));
+        }
+        if interrupted(ctx) {
+            stop_child(&mut child);
+            let _ = stdout_task.join();
+            let _ = stderr_task.join();
+            return error_outcome("bash was interrupted.");
         }
         let snap = live_output(&stdout_buf, &stderr_buf);
         if snap != last_emit && last_emit_at.elapsed() >= Duration::from_millis(150) {
@@ -1223,7 +1234,7 @@ fn run_command(ctx: &ToolContext<'_>, command: &str) -> ToolOutcome {
             Ok(Some(status)) => break status,
             Ok(None) => std::thread::sleep(Duration::from_millis(20)),
             Err(error) => {
-                let _ = child.kill();
+                stop_child(&mut child);
                 let _ = stdout_task.join();
                 let _ = stderr_task.join();
                 return error_outcome(&with_login_note(
@@ -1273,6 +1284,19 @@ fn run_command(ctx: &ToolContext<'_>, command: &str) -> ToolOutcome {
         image_png: None,
         file: None,
     }
+}
+
+fn interrupted(ctx: &ToolContext<'_>) -> bool {
+    ctx.cancel_flag
+        .as_ref()
+        .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::SeqCst))
+}
+
+/// Stop the command and everything it started.
+fn stop_child(child: &mut std::process::Child) {
+    crate::compat::process::terminate_group(child.id());
+    let _ = child.kill();
+    let _ = child.wait();
 }
 
 fn default_shell() -> String {

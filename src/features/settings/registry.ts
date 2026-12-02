@@ -8,7 +8,8 @@ export type SettingItemType =
   | "imagePicker"
   | "slider"
   | "text"
-  | "toolPermissions";
+  | "toolPermissions"
+  | "restartNotice";
 
 export type SettingOption = {
   value: string;

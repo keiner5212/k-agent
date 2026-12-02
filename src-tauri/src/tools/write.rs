@@ -90,9 +90,14 @@ impl Tool for WriteTool {
                     ]),
                     display: ToolDisplay {
                         kind: TOOL_KIND_ACTION.to_string(),
-                        path: Some(rel),
+                        path: Some(rel.clone()),
                         added: Some(added),
                         removed: Some(removed),
+                        path_changes: vec![super::PathChange {
+                            path: rel.clone(),
+                            added,
+                            removed,
+                        }],
                         status: Some("ok".into()),
                         ..ToolDisplay::default()
                     },

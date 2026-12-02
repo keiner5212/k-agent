@@ -217,6 +217,27 @@
       "label": "Desactivar animaciones de ventana",
       "description": "Quita el movimiento de abrir y cerrar de los dialogos, menus y el cambio de modo del compositor. La carga y los mensajes siguen animados. Usalo si esas transiciones parpadean la ventana."
     },
+    "hardwareAcceleration": {
+      "label": "Desactivar la aceleración por hardware",
+      "description": "Apaga el renderizado por GPU de la ventana de la app. Úsalo cuando la ventana salga en blanco o parpadee. El cambio se aplica tras reiniciar."
+    },
+    "gpuDevice": {
+      "label": "Procesador gráfico",
+      "description": "Elige qué GPU renderiza la ventana de la app. Automático deja que decida el sistema.",
+      "options": {
+        "auto": "Automático",
+        "detecting": "Detectando procesadores gráficos...",
+        "unavailable": "Dispositivo no disponible",
+        "integrated": "GPU integrada",
+        "discrete": "GPU discreta"
+      }
+    },
+    "restartRequired": {
+      "label": "Reinicio necesario",
+      "description": "Los cambios de gráficos se aplican la próxima vez que se inicia la app.",
+      "action": "Reiniciar ahora",
+      "announce": "Reinicio necesario. Los cambios de gráficos se aplican la próxima vez que se inicia la app."
+    },
     "fontFamily": {
       "label": "Fuente",
       "description": "Elige la tipografía de la interfaz entre las fuentes instaladas en este sistema. Los bloques de código siguen en monoespaciada.",
@@ -1282,6 +1303,8 @@
       "diagramTitle": "Diagrama",
       "taskChat": "Chat del subagente",
       "taskParent": "Agente padre",
+      "taskModelUnknown": "Modelo desconocido",
+      "taskContext": "{{used}} de {{window}} de contexto",
       "taskMissing": "Este chat del subagente ya no esta.",
       "outputTitle": "Salida de la herramienta",
       "tokenHint": "Unos {{count}} tokens",

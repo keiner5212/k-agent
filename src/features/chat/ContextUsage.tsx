@@ -16,13 +16,19 @@ import { resolveAgentMeta } from "@/lib/builtin-agents";
 import { useComposerStore } from "@/lib/composer";
 import {
   buildContextUsage,
+  conversationText,
   estimateMcpToolTokens,
   estimateToolDefinitionTokens,
   formatUsageCost,
   formatUsageTokens,
   loadedSkillNamesFromMessages,
+  loadedSkillOutputs,
+  mcpToolDefinitionText,
   resolveSelectedModel,
   resolveVisionModel,
+  toolDefinitionText,
+  type ContextCategoryId,
+  type ContextExtras,
 } from "@/lib/context-usage";
 import { estimateTokensFromText } from "@/lib/jobs-handlers";
 import { promptShapeForModel } from "@/lib/prompt-shape";
@@ -36,6 +42,7 @@ import { useSettingsStore } from "@/lib/settings";
 import { useSkillsStore } from "@/lib/skills";
 import { useMcpServersStore } from "@/lib/mcp-servers";
 import { formatContextWindow } from "@/types/providers";
+import { ReadOnlyEditorDialog } from "./ReadOnlyEditorDialog";
 
 const RING_SIZE = 14;
 const RING_STROKE = 2;
@@ -46,6 +53,7 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 export const ContextUsage = (): ReactNode => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [preview, setPreview] = useState<{ id: ContextCategoryId; text: string } | null>(null);
   const selection = useSelectionStore((state) => state.selection);
   const providers = useProvidersStore((state) => state.providers);
   const messages = useSessionsStore(selectActiveMessages);
@@ -101,8 +109,10 @@ export const ContextUsage = (): ReactNode => {
     if (!started) return "";
     return loadedSkillNamesFromMessages(messages).join("\0");
   }, [messages, started]);
-  const extras = useMemo(() => {
-    if (!started || !agent) return {};
+  const breakdown = useMemo(() => {
+    const extras: ContextExtras = {};
+    const sections: Partial<Record<ContextCategoryId, string>> = {};
+    if (!started || !agent) return { extras, sections };
     const loadedSkills = loadedSkillKey.length > 0 ? loadedSkillKey.split("\0") : [];
     const shape = promptShapeForModel(selection?.modelId ?? "");
     const agentSystem = [
@@ -127,13 +137,24 @@ export const ContextUsage = (): ReactNode => {
     if (appContext.length > 0) systemParts.push(appContext);
     const language = forceResponseLanguage ? responseLanguageDirective(responseLanguage) : "";
     const rules = buildAgentsMdRules(agentsMdFiles, shape);
-    return {
-      systemPrompt: estimateTokensFromText(systemParts.join("\n\n")),
-      languageDirective: estimateTokensFromText(language),
-      rules: estimateTokensFromText(rules),
-      toolDefinitions: estimateToolDefinitionTokens(agent.tools ?? []),
-      mcpTools: estimateMcpToolTokens(mcpServers),
-    };
+    const tools = agent.tools ?? [];
+    const roster = agentRoster(agentContexts, agent.name);
+    extras.systemPrompt = estimateTokensFromText(systemParts.join("\n\n"));
+    extras.languageDirective = estimateTokensFromText(language);
+    extras.rules = estimateTokensFromText(rules);
+    extras.toolDefinitions = estimateToolDefinitionTokens(tools);
+    extras.mcpTools = estimateMcpToolTokens(mcpServers);
+    sections.systemPrompt = systemParts.join("\n\n");
+    sections.languageDirective = language;
+    sections.rules = rules;
+    sections.toolDefinitions = toolDefinitionText(tools);
+    sections.mcpTools = mcpToolDefinitionText(mcpServers);
+    sections.skills = loadedSkillOutputs(modelMessages).join("\n\n");
+    sections.subagentDefinitions = roster
+      .map((item) => `- \`${item.name}\`: ${item.purpose}`)
+      .join("\n");
+    sections.conversation = conversationText(modelMessages);
+    return { extras, sections };
   }, [
     agent,
     agentContexts,
@@ -145,6 +166,7 @@ export const ContextUsage = (): ReactNode => {
     forceResponseLanguage,
     loadedSkillKey,
     mcpServers,
+    modelMessages,
     responseLanguage,
     selection?.modelId,
     skillContexts,
@@ -159,12 +181,12 @@ export const ContextUsage = (): ReactNode => {
             : model
               ? FALLBACK_CONTEXT_WINDOW
               : undefined,
-        extras: started ? extras : {},
+        extras: started ? breakdown.extras : {},
         cost: model?.cost,
         messages: started ? modelMessages : [],
         vision,
       }),
-    [extras, model, modelMessages, started, vision],
+    [breakdown.extras, model, modelMessages, started, vision],
   );
   const visibleBuckets = usage.buckets.filter((item) => item.tokens > 0);
   const listBuckets =
@@ -266,18 +288,34 @@ export const ContextUsage = (): ReactNode => {
           <ul className="context-usage-dialog__list">
             {listBuckets.map((item) => (
               <li key={item.id} className="context-usage-dialog__row">
-                <span className="context-usage-dialog__swatch" data-cat={item.id} />
-                <span className="context-usage-dialog__name">
-                  {t(`chat.usage.categories.${item.id}`)}
-                </span>
-                <span className="context-usage-dialog__amount">
-                  {formatUsageTokens(item.tokens)}
-                </span>
+                <button
+                  type="button"
+                  className="context-usage-dialog__button"
+                  onClick={() =>
+                    setPreview({ id: item.id, text: breakdown.sections[item.id] ?? "" })
+                  }
+                >
+                  <span className="context-usage-dialog__swatch" data-cat={item.id} />
+                  <span className="context-usage-dialog__name">
+                    {t(`chat.usage.categories.${item.id}`)}
+                  </span>
+                  <span className="context-usage-dialog__amount">
+                    {formatUsageTokens(item.tokens)}
+                  </span>
+                </button>
               </li>
             ))}
           </ul>
         </div>
       </Dialog>
+      <ReadOnlyEditorDialog
+        open={preview !== null}
+        titleKey={preview ? `chat.usage.categories.${preview.id}` : "chat.usage.title"}
+        value={preview?.text ?? ""}
+        onOpenChange={(next) => {
+          if (!next) setPreview(null);
+        }}
+      />
     </>
   );
 };

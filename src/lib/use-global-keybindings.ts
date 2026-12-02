@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { closeAllDialogs, closeTopDialog, hasOpenDialogs } from "./dialog-stack";
+import { closeAllDialogs, closeTopDialog, hasOpenDialogs, hasOpenPopover } from "./dialog-stack";
 import { isEditableTarget, matchesChordString } from "./keybindings";
 import { INTERRUPT_ARM_MS, useSessionsStore } from "./sessions";
 import { useSettingsStore } from "./settings";
@@ -39,6 +39,8 @@ export const useGlobalKeybindings = (onAction: (action: KeybindingAction) => voi
       if (isKeybindingCaptureActive()) return;
 
       if (event.key === "Escape") {
+        // A popover takes the first Escape and closes itself.
+        if (hasOpenPopover()) return;
         if (event.ctrlKey) {
           if (hasOpenDialogs()) {
             event.preventDefault();

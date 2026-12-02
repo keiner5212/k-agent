@@ -35,6 +35,9 @@ pub use tool_utils::toon::{toon_doc, ToonValue};
 
 pub const MAX_TOOL_OUTPUT_CHARS: usize = 50 * 1024;
 pub const MAX_TOOL_OUTPUT_LINES: usize = 2_000;
+/// fetch_url brings in a page, so it gets the full token ceiling.
+pub const MAX_FETCH_OUTPUT_CHARS: usize = 200_000 * 4;
+pub const MAX_FETCH_OUTPUT_LINES: usize = 50_000;
 pub const MAX_ASSISTANT_CHARS: usize = 200_000;
 
 pub const SKILL_TOOL_NAME: &str = skill::NAME;
@@ -129,6 +132,10 @@ pub struct ToolContext<'a> {
     pub turn: Option<Arc<TurnSlot>>,
     pub nested: Option<NestedScope>,
     pub agent_personalities: std::sync::Arc<std::collections::HashMap<String, String>>,
+    /// Tokens left in the context window of the caller. The agent and the subagent have their own.
+    pub context_room_tokens: Option<u64>,
+    /// Set when the user interrupts the turn. A running tool polls it.
+    pub cancel_flag: Option<Arc<std::sync::atomic::AtomicBool>>,
 }
 
 #[derive(Clone)]
@@ -403,6 +410,8 @@ impl ToolContext<'static> {
             turn: None,
             nested: None,
             agent_personalities: std::sync::Arc::new(std::collections::HashMap::new()),
+            context_room_tokens: None,
+            cancel_flag: None,
         }
     }
 }
@@ -436,6 +445,17 @@ pub struct ToolDisplay {
     pub diagnostics: Option<Vec<ToolDiagnostic>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub child_session_id: Option<String>,
+    /// The lines each touched path changed in this call.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub path_changes: Vec<PathChange>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PathChange {
+    pub path: String,
+    pub added: u32,
+    pub removed: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -701,6 +721,13 @@ pub fn gemini_tools_for(names: &[String]) -> Value {
 
 pub fn truncate_output(text: &str) -> String {
     truncate_text(text, MAX_TOOL_OUTPUT_LINES, MAX_TOOL_OUTPUT_CHARS)
+}
+
+pub fn truncate_output_for(name: &str, text: &str) -> String {
+    if name == fetch_url::NAME {
+        return truncate_text(text, MAX_FETCH_OUTPUT_LINES, MAX_FETCH_OUTPUT_CHARS);
+    }
+    truncate_output(text)
 }
 
 pub fn truncate_assistant(text: &str) -> String {

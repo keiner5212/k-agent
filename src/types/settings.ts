@@ -11,6 +11,10 @@ export const DEFAULT_TRANSLUCENCY_ENABLED = true;
 export const DEFAULT_ANIMATIONS_ENABLED = true;
 export const DEFAULT_WINDOW_ANIMATIONS_ENABLED = true;
 
+export const DEFAULT_HARDWARE_ACCELERATION_ENABLED = true;
+export const DEFAULT_GPU_DEVICE = "auto";
+export const GPU_DEVICE_MAX_LENGTH = 200;
+
 export type TextScale = 0.5 | 0.6 | 0.7 | 0.8 | 0.875 | 0.92 | 1 | 1.125 | 1.25 | 1.4;
 
 export const TEXT_SCALE_OPTIONS: readonly TextScale[] = [
@@ -146,6 +150,8 @@ export type Settings = {
   translucencyEnabled: boolean;
   animationsEnabled: boolean;
   windowAnimationsEnabled: boolean;
+  hardwareAccelerationEnabled: boolean;
+  gpuDevice: string;
   rememberWindowSize: boolean;
   windowBounds: WindowBounds;
   textScale: TextScale;
@@ -187,6 +193,8 @@ export const DEFAULT_SETTINGS: Settings = {
   translucencyEnabled: DEFAULT_TRANSLUCENCY_ENABLED,
   animationsEnabled: DEFAULT_ANIMATIONS_ENABLED,
   windowAnimationsEnabled: DEFAULT_WINDOW_ANIMATIONS_ENABLED,
+  hardwareAccelerationEnabled: DEFAULT_HARDWARE_ACCELERATION_ENABLED,
+  gpuDevice: DEFAULT_GPU_DEVICE,
   rememberWindowSize: DEFAULT_REMEMBER_WINDOW_SIZE,
   windowBounds: DEFAULT_WINDOW_BOUNDS,
   textScale: DEFAULT_TEXT_SCALE,

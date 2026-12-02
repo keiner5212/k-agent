@@ -7,6 +7,7 @@ mod catalog;
 mod chat;
 mod checkpoints;
 mod compat;
+mod crash;
 mod host_context;
 mod lsp;
 mod lsp_client;
@@ -16,6 +17,7 @@ mod mcp_servers;
 mod paths;
 mod pathutil;
 mod providers;
+mod rendering;
 mod repo;
 mod request_profile;
 mod secret;
@@ -88,59 +90,105 @@ impl LocalWorkspace {
     }
 }
 
+static CANCEL_REGISTRY: OnceLock<CancelRegistry> = OnceLock::new();
+
+/// The registry lives outside the Tauri state so a running tool can read it.
+pub(crate) fn cancel_registry() -> &'static CancelRegistry {
+    CANCEL_REGISTRY.get_or_init(CancelRegistry::default)
+}
+
 #[derive(Default)]
 pub(crate) struct CancelRegistry {
-    handles: Mutex<std::collections::HashMap<String, oneshot::Sender<()>>>,
+    handles: Mutex<std::collections::HashMap<String, CancelEntry>>,
+}
+
+struct CancelEntry {
+    sender: Option<oneshot::Sender<()>>,
+    flag: std::sync::Arc<AtomicBool>,
 }
 
 impl CancelRegistry {
-    pub(crate) fn register(&self, id: String) -> oneshot::Receiver<()> {
+    /// Register a turn. The flag lets a running tool see the interrupt.
+    pub(crate) fn register(
+        &self,
+        id: String,
+    ) -> (std::sync::Arc<AtomicBool>, oneshot::Receiver<()>) {
         let (tx, rx) = oneshot::channel();
+        let flag = std::sync::Arc::new(AtomicBool::new(false));
         let mut handles = self.handles.lock().expect("cancel lock poisoned");
-        if let Some(previous) = handles.insert(id, tx) {
-            let _ = previous.send(());
+        if let Some(previous) = handles.insert(
+            id,
+            CancelEntry {
+                sender: Some(tx),
+                flag: flag.clone(),
+            },
+        ) {
+            previous.flag.store(true, Ordering::SeqCst);
+            if let Some(sender) = previous.sender {
+                let _ = sender.send(());
+            }
         }
-        rx
+        (flag, rx)
     }
 
     pub(crate) fn cancel(&self, id: &str) -> bool {
         let mut handles = self.handles.lock().expect("cancel lock poisoned");
-        if let Some(tx) = handles.remove(id) {
-            let _ = tx.send(());
-            true
-        } else {
-            false
+        let Some(entry) = handles.get_mut(id) else {
+            return false;
+        };
+        let was_cancelled = entry.flag.swap(true, Ordering::SeqCst);
+        if let Some(sender) = entry.sender.take() {
+            let _ = sender.send(());
         }
+        !was_cancelled
     }
 
-    pub(crate) fn clear(&self, id: &str) {
+    pub(crate) fn clear(&self, id: &str, flag: &std::sync::Arc<AtomicBool>) {
         let mut handles = self.handles.lock().expect("cancel lock poisoned");
-        handles.remove(id);
+        let same_turn = handles
+            .get(id)
+            .is_some_and(|entry| std::sync::Arc::ptr_eq(&entry.flag, flag));
+        if same_turn {
+            handles.remove(id);
+        }
     }
 }
 
 pub(crate) struct CancelHandle<'a> {
     registry: &'a CancelRegistry,
     id: String,
+    flag: std::sync::Arc<AtomicBool>,
 }
 
 impl<'a> CancelHandle<'a> {
-    pub(crate) fn new(registry: &'a CancelRegistry, id: String) -> (Self, oneshot::Receiver<()>) {
-        let rx = registry.register(id.clone());
-        (Self { registry, id }, rx)
+    pub(crate) fn new(
+        registry: &'a CancelRegistry,
+        id: String,
+    ) -> (Self, std::sync::Arc<AtomicBool>, oneshot::Receiver<()>) {
+        let (flag, rx) = registry.register(id.clone());
+        (
+            Self {
+                registry,
+                id,
+                flag: flag.clone(),
+            },
+            flag,
+            rx,
+        )
     }
 }
 
 impl Drop for CancelHandle<'_> {
     fn drop(&mut self) {
-        self.registry.clear(&self.id);
+        self.registry.clear(&self.id, &self.flag);
     }
 }
 
 #[tauri::command]
-fn cancel_running_task(state: State<'_, CancelRegistry>, session_id: String) -> bool {
-    let cancelled = state.cancel(&session_id);
+fn cancel_running_task(session_id: String) -> bool {
+    let cancelled = crate::cancel_registry().cancel(&session_id);
     tools::ask_user::ask_user_registry().drain();
+    tools::background::stop_session(&session_id);
     cancelled
 }
 
@@ -180,9 +228,12 @@ fn window_close(window: tauri::WebviewWindow) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn webview_log(level: String, message: String) {
+fn webview_log(app: tauri::AppHandle, level: String, message: String) {
     match level.as_str() {
-        "error" => eprintln!("[webview] ERROR {message}"),
+        "error" => {
+            eprintln!("[webview] ERROR {message}");
+            crash::record(&app, &format!("webview error: {message}"));
+        }
         "warn" => eprintln!("[webview] WARN {message}"),
         "debug" => println!("[webview] DEBUG {message}"),
         _ => println!("[webview] {message}"),
@@ -218,13 +269,59 @@ fn apply_bounds_to_window(
 
 pub(crate) fn load_ui_settings(app: &tauri::AppHandle) -> Option<serde_json::Value> {
     let dir = paths::app_data_dir(app).ok()?;
-    let raw = std::fs::read_to_string(dir.join("settings.json")).ok()?;
+    read_settings_file(&dir.join("settings.json"))
+}
+
+fn read_settings_file(path: &Path) -> Option<serde_json::Value> {
+    let raw = std::fs::read_to_string(path).ok()?;
     let parsed: serde_json::Value = serde_json::from_str(&raw).ok()?;
     let settings = parsed.get("settings")?;
     if let Some(text) = settings.as_str() {
         return serde_json::from_str(text).ok();
     }
     Some(settings.clone())
+}
+
+/// The graphics stack is picked when the process starts, so the saved settings
+/// have to reach the environment before the webview exists.
+fn apply_rendering_env(identifier: &str) {
+    let Some(dir) = paths::app_data_dir_for_identifier(identifier) else {
+        return;
+    };
+    let settings = read_settings_file(&dir.join("settings.json")).unwrap_or_default();
+    rendering::apply_startup_env(&settings);
+}
+
+#[tauri::command]
+fn list_gpus() -> Vec<rendering::GpuDevice> {
+    rendering::detect_gpus()
+}
+
+#[tauri::command]
+fn rendering_state() -> rendering::RenderingState {
+    rendering::boot_state()
+}
+
+#[tauri::command]
+fn relaunch_app() -> Result<(), String> {
+    kill_child_processes();
+    let exe = std::env::current_exe().map_err(|error| error.to_string())?;
+    let mut command = std::process::Command::new(exe);
+    command.args(std::env::args_os().skip(1));
+    command.stdin(std::process::Stdio::null());
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
+        command.creation_flags(CREATE_BREAKAWAY_FROM_JOB);
+    }
+    command.spawn().map_err(|error| error.to_string())?;
+    std::process::exit(0);
 }
 
 fn apply_saved_window_bounds(app: &tauri::AppHandle, window: &tauri::WebviewWindow) {
@@ -717,6 +814,9 @@ pub fn run() {
     register_linux_identity();
     silence_libayatana_appindicator_warning();
 
+    let context = tauri::generate_context!();
+    apply_rendering_env(context.config().identifier.as_str());
+
     tauri::Builder::default()
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
@@ -727,7 +827,6 @@ pub fn run() {
             path: Mutex::new(parse_workspace_arg()),
         })
         .manage(lsp_client::LspHub::new())
-        .manage(CancelRegistry::default())
         .invoke_handler(tauri::generate_handler![
             set_minimize_to_tray,
             get_minimize_to_tray,
@@ -806,8 +905,12 @@ pub fn run() {
             tools::ask_user::submit_ask_user_answer,
             tools::ask_user::cancel_ask_user_answer,
             maintenance::clear_app_cache,
+            list_gpus,
+            rendering_state,
+            relaunch_app,
         ])
         .setup(|app| {
+            crash::install(app.handle().clone());
             restore_last_workspace(app.handle());
             if let Ok(config_dir) = paths::config_dir(app.handle()) {
                 let _ = std::fs::create_dir_all(&config_dir);
@@ -885,7 +988,7 @@ pub fn run() {
             }
             _ => {}
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application")
         .run(|_app_handle, event| {
             if let tauri::RunEvent::Exit = event {

@@ -85,6 +85,7 @@ fn workspace_notes(content: &str, shape: Shape) -> String {
     }
     let lines = [
         "Workspace notes are context only. You cannot edit `.k-agent/NOTES.md`.",
+        "The notes below are the whole file. Do not read that file.",
         "If a note should change, say so in the result. The parent writes it.",
         "",
         "Current notes:",

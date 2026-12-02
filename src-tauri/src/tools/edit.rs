@@ -276,11 +276,17 @@ fn apply_edits(ctx: &ToolContext<'_>, ops: &[EditRequest]) -> ToolOutcome {
     let mut added_total = 0u32;
     let mut removed_total = 0u32;
     let mut lines = Vec::new();
+    let mut path_changes = Vec::new();
     for file in &staged {
         let (added, removed) = line_add_remove(&file.before, &file.after);
         added_total += added;
         removed_total += removed;
         lines.push(format!("{} +{added} -{removed}", file.rel));
+        path_changes.push(super::PathChange {
+            path: file.rel.clone(),
+            added,
+            removed,
+        });
     }
     let files = lines.join("\n");
     let first = staged
@@ -301,6 +307,7 @@ fn apply_edits(ctx: &ToolContext<'_>, ops: &[EditRequest]) -> ToolOutcome {
                 path: Some(first),
                 added: Some(added_total),
                 removed: Some(removed_total),
+                path_changes: path_changes.clone(),
                 status: Some("ok".into()),
                 ..ToolDisplay::default()
             },
@@ -323,6 +330,7 @@ fn apply_edits(ctx: &ToolContext<'_>, ops: &[EditRequest]) -> ToolOutcome {
             path: Some(first),
             added: Some(added_total),
             removed: Some(removed_total),
+            path_changes,
             status: Some("ok".into()),
             ..ToolDisplay::default()
         },

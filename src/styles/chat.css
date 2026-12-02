@@ -876,6 +876,26 @@ button.change-bar__stat:focus-visible {
   gap: var(--space-2);
 }
 
+.context-usage-dialog__button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-1);
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.context-usage-dialog__button:hover,
+.context-usage-dialog__button:focus-visible {
+  background-color: color-mix(in oklch, var(--accent) 14%, transparent);
+}
+
 .context-usage-dialog__swatch {
   width: 10px;
   height: 10px;
@@ -1413,6 +1433,33 @@ button.change-bar__stat:focus-visible {
   margin: 0;
   color: var(--text-muted);
   font-size: var(--text-sm);
+}
+
+.task-chat__meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-shrink: 0;
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.task-chat__meta-model {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.task-chat__meta-context {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .chat-thread__reserve {
@@ -3096,6 +3143,8 @@ button.change-bar__stat:focus-visible {
   top: 0;
   left: 0;
   width: 100%;
+  /* The window has no flex gap, so the spacing lives in the measured item. */
+  padding-bottom: var(--space-3);
 }
 
 .chat-thread__tail {

@@ -45,6 +45,8 @@ export type SessionRecord = {
   redo?: RedoRecord;
   modelContext?: ModelContext;
   spentUsd?: number;
+  providerId?: string;
+  modelId?: string;
 };
 
 export type SessionSummary = Pick<SessionRecord, "id" | "title" | "preview" | "updatedAt">;
