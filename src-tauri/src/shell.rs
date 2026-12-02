@@ -359,7 +359,6 @@ async fn collect_pipes_after_kill(
 #[tauri::command]
 pub async fn run_shell_command(
     state: State<'_, LocalWorkspace>,
-    cancel: State<'_, crate::CancelRegistry>,
     input: RunShellInput,
     on_chunk: Channel<ShellChunk>,
 ) -> Result<RunShellResult, ShellError> {
@@ -381,12 +380,12 @@ pub async fn run_shell_command(
     let cap = clamp_output_cap(input.max_output_bytes);
     let shell = resolve_shell(input.shell.as_deref());
 
-    let (_cancel_guard, cancel_rx) = match input.session_id.clone() {
+    let (_cancel_guard, _cancel_flag, cancel_rx) = match input.session_id.clone() {
         Some(id) => {
-            let (guard, rx) = CancelHandle::new(cancel.inner(), id);
-            (Some(guard), Some(rx))
+            let (guard, flag, rx) = CancelHandle::new(crate::cancel_registry(), id);
+            (Some(guard), Some(flag), Some(rx))
         }
-        None => (None, None),
+        None => (None, None, None),
     };
 
     let started = Instant::now();

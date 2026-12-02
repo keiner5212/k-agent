@@ -1282,6 +1282,8 @@
       "diagramTitle": "Diagram",
       "taskChat": "Subagent chat",
       "taskParent": "Parent",
+      "taskModelUnknown": "Unknown model",
+      "taskContext": "{{used}} of {{window}} context",
       "taskMissing": "This subagent chat is gone.",
       "outputTitle": "Tool output",
       "tokenHint": "About {{count}} tokens",

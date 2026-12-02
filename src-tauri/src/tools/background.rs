@@ -457,6 +457,40 @@ pub fn stop_all() {
     drop(procs);
 }
 
+/// Stop the processes of one session only.
+pub fn stop_session(session_id: &str) {
+    let kept = match registry().lock() {
+        Ok(mut procs) => {
+            let mut kept = Vec::new();
+            let mut stopped = Vec::new();
+            for live in procs.drain(..) {
+                if live.session_id == session_id {
+                    stopped.push(live);
+                } else {
+                    kept.push(live);
+                }
+            }
+            *procs = kept;
+            stopped
+        }
+        Err(poisoned) => {
+            let mut guard = poisoned.into_inner();
+            let mut kept = Vec::new();
+            let mut stopped = Vec::new();
+            for live in guard.drain(..) {
+                if live.session_id == session_id {
+                    stopped.push(live);
+                } else {
+                    kept.push(live);
+                }
+            }
+            *guard = kept;
+            stopped
+        }
+    };
+    drop(kept);
+}
+
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BackgroundProcess {

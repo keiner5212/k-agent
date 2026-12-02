@@ -38,6 +38,13 @@ const windowMotionEnabled = (): boolean => {
   return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 };
 
+const focusablesIn = (panel: HTMLElement | null): HTMLElement[] =>
+  panel
+    ? [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (node) => node.offsetParent !== null,
+      )
+    : [];
+
 type DialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -68,28 +75,34 @@ export const Dialog = ({
   const [phase, setPhase] = useState<DialogPhase>(open ? "open" : "closed");
   const topId = useSyncExternalStore(subscribeDialogs, topDialogId, topDialogId);
   const isTop = topId === null || topId === stackId;
+  // A dialog that is fading out stays visible and keeps the layer under it interactive.
+  const exiting = !open && present;
+  const interactive = isTop || exiting;
 
   useLayoutEffect(() => {
     onOpenChangeRef.current = onOpenChange;
   }, [onOpenChange]);
 
   useEffect(() => {
-    if (open) {
-      let inner = 0;
-      const outer = requestAnimationFrame(() => {
-        setPresent(true);
-        if (!windowMotionEnabled()) {
-          setPhase("open");
-          return;
-        }
-        setPhase("closed");
-        inner = requestAnimationFrame(() => setPhase("open"));
-      });
-      return () => {
-        cancelAnimationFrame(outer);
-        cancelAnimationFrame(inner);
-      };
-    }
+    if (!open) return;
+    let inner = 0;
+    const outer = requestAnimationFrame(() => {
+      setPresent(true);
+      if (!windowMotionEnabled()) {
+        setPhase("open");
+        return;
+      }
+      setPhase("closed");
+      inner = requestAnimationFrame(() => setPhase("open"));
+    });
+    return () => {
+      cancelAnimationFrame(outer);
+      cancelAnimationFrame(inner);
+    };
+  }, [open, stackId]);
+
+  useEffect(() => {
+    if (open) return;
     markDialogClosing(stackId);
     const closeFrame = window.setTimeout(() => setPhase("closed"), 0);
     const unmount = window.setTimeout(() => setPresent(false), windowMotionEnabled() ? EXIT_MS : 0);
@@ -105,25 +118,24 @@ export const Dialog = ({
     return () => releaseDialog(stackId);
   }, [present, stackId]);
 
+  // Focus and body scroll belong to the dialog, not to the layer on top of it.
   useEffect(() => {
-    if (!open || !present || !isTop) return;
+    if (!open || !present) return;
     const previous = document.activeElement;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    focusablesIn(panelRef.current)[0]?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      if (previous instanceof HTMLElement) previous.focus();
+    };
+  }, [open, present]);
 
-    const panel = panelRef.current;
-    const focusables = (): HTMLElement[] =>
-      panel
-        ? [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-            (node) => node.offsetParent !== null,
-          )
-        : [];
-
-    focusables()[0]?.focus();
-
+  useEffect(() => {
+    if (!open || !present || !isTop) return;
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== "Tab" || !panel) return;
-      const items = focusables();
+      if (event.key !== "Tab" || event.defaultPrevented) return;
+      const items = focusablesIn(panelRef.current);
       if (items.length === 0) return;
       const first = items[0];
       const last = items[items.length - 1];
@@ -135,13 +147,8 @@ export const Dialog = ({
         first.focus();
       }
     };
-
     window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previousOverflow;
-      if (previous instanceof HTMLElement) previous.focus();
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, [open, present, isTop]);
 
   if (!present || typeof document === "undefined") return null;
@@ -151,6 +158,8 @@ export const Dialog = ({
     const target = event.target;
     if (!(target instanceof HTMLElement)) return;
     if (target.closest(".dialog-surface")) return;
+    // A popover is rendered outside the surface. Clicking it is not a scrim click.
+    if (target.closest("[data-portal-overlay]")) return;
     onOpenChange(false);
   };
 
@@ -158,8 +167,8 @@ export const Dialog = ({
     <div
       className="dialog-root"
       data-state={phase}
-      data-top={isTop ? "true" : "false"}
-      inert={!isTop ? true : undefined}
+      data-top={interactive ? "true" : "false"}
+      inert={!interactive ? true : undefined}
       onMouseDown={onScrimMouseDown}
     >
       <div className="dialog-overlay" />

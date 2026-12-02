@@ -1,6 +1,8 @@
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, ToSocketAddrs};
+use std::sync::Arc;
 use std::time::Duration;
 
+use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -10,12 +12,20 @@ use super::{toon_doc, Tool, ToolContext, ToolDisplay, ToolOutcome, ToolSpec, Too
 
 pub const NAME: &str = "fetch_url";
 
-const DESCRIPTION: &str = "Read one public page as title, short text, and up to 8 links. Content is capped at 16000 characters. HTTPS by default. Public HTTP is allowed only when HTTP fetch is enabled in settings. Loopback and private hosts stay blocked. A repeat of the same URL within 1 hour is served from cache. A short script shell is rendered once. Do not fetch that URL again to get more text. Use after internet_search, or when a URL is already known. This does not search the web.";
+const DESCRIPTION: &str = "Read one public page or text file. Content is capped at 200000 tokens, or at the tokens left in the context of this agent or subagent, whichever is smaller. A response that does not fit returns an error that says it exceeds the limit. HTML pages come back as title, short text, and up to 8 links. Text files come back as the file content. HTTPS by default. Public HTTP is allowed only when HTTP fetch is enabled in settings. Loopback and private hosts stay blocked. A repeat of the same URL within 1 hour is served from cache. A short script shell is rendered once. Do not fetch that URL again to get more text. Use after internet_search, or when a URL is already known. This does not search the web.";
 
 const FALLBACK_CHROME_MAJOR: &str = "153";
 const FALLBACK_CHROME_FULL_VERSION: &str = "153.0.6903.58";
 
-const MAX_BYTES: usize = 1_500_000;
+/// Token ceiling for one response. The room left in the caller context can lower it.
+const MAX_TOKENS: u64 = 200_000;
+/// Memory guard for the raw response. The token limit governs what the model sees.
+const MAX_RAW_BYTES: usize = 8_000_000;
+/// Characters the HTML reader keeps. The token cap decides what the model sees.
+const MAX_PARSED_CHARS: usize = 800_000;
+/// A cached body larger than this is not worth keeping.
+const MAX_CACHE_BYTES: usize = 1024 * 1024;
+const MAX_CACHE_ENTRIES: usize = 24;
 const TIMEOUT_MS: u64 = 12_000;
 const MAX_HOPS: usize = 4;
 const CACHE_TTL_SECS: u64 = 3_600;
@@ -114,51 +124,90 @@ pub async fn execute_async(arguments: &str, ctx: &ToolContext<'_>) -> ToolOutcom
 async fn fetch(args: &FetchArgs, ctx: &ToolContext<'_>) -> Result<String, String> {
     let policy = fetch_policy(ctx.app);
     let canonical = canonicalize_url_with(&args.url, policy)?;
-    if let Some(cached) = read_cache(ctx.app, &canonical) {
+    let cap = token_cap(ctx);
+    if let Some(cached) = read_cache(ctx.app, &canonical, cap) {
         return Ok(render(&canonical, &cached));
     }
     let session = BrowserSession::with_policy("en-US", policy);
-    let fetched = session.get(&canonical, "none", None).await?;
-    let parsed = ContentParser::parse_with(&fetched.html, &fetched.final_url, policy);
-    let mut cached = CachedResponse {
-        title: parsed.title.clone(),
-        description: parsed.description.clone(),
-        content: parsed.content.clone(),
-        links: parsed
-            .links
-            .iter()
-            .map(|link| CachedLink {
-                href: link.href.clone(),
-                text: link.text.clone(),
-            })
-            .collect(),
-        cached_at_secs: now_secs(),
-    };
-    if needs_rendered_text(&fetched.html, &cached.content) {
-        if let Some(app) = ctx.app {
-            if let Ok(rendered) = crate::browser::read_page_text(app, &fetched.final_url).await {
-                let rendered_len = rendered.text.trim().chars().count();
-                if rendered_len > cached.content.trim().chars().count() {
-                    if !rendered.title.trim().is_empty() {
-                        cached.title = rendered.title;
-                    }
-                    cached.content = rendered.text.chars().take(16_000).collect();
-                    if !rendered.links.is_empty() {
-                        cached.links = rendered
-                            .links
-                            .into_iter()
-                            .take(8)
-                            .map(|(href, text)| CachedLink { href, text })
-                            .collect();
+    let fetched = session.get_any(&canonical, "none", None).await?;
+    let kind = body_kind(&fetched.content_type, &fetched.final_url);
+    let cached = match kind {
+        BodyKind::Binary => {
+            return Err("fetch_url cannot read binary content. Fetch a text or HTML URL.".into());
+        }
+        BodyKind::Text => CachedResponse {
+            title: file_name_of(&fetched.final_url),
+            description: String::new(),
+            content: fetched.body.clone(),
+            links: Vec::new(),
+            cached_at_secs: now_secs(),
+        },
+        BodyKind::Html => {
+            let parsed = ContentParser::parse_with(
+                &fetched.body,
+                &fetched.final_url,
+                policy,
+                MAX_PARSED_CHARS,
+            );
+            let mut cached = CachedResponse {
+                title: parsed.title.clone(),
+                description: parsed.description.clone(),
+                content: parsed.content.clone(),
+                links: parsed
+                    .links
+                    .iter()
+                    .map(|link| CachedLink {
+                        href: link.href.clone(),
+                        text: link.text.clone(),
+                    })
+                    .collect(),
+                cached_at_secs: now_secs(),
+            };
+            if needs_rendered_text(&fetched.body, &cached.content) {
+                if let Some(app) = ctx.app {
+                    // The browser has no host policy of its own.
+                    if host_is_public(&fetched.final_url).await {
+                        if let Ok(rendered) =
+                            crate::browser::read_page_text(app, &fetched.final_url).await
+                        {
+                            let rendered_len = rendered.text.trim().chars().count();
+                            if rendered_len > cached.content.trim().chars().count() {
+                                if !rendered.title.trim().is_empty() {
+                                    cached.title = rendered.title;
+                                }
+                                cached.content =
+                                    rendered.text.chars().take(MAX_PARSED_CHARS).collect();
+                                if !rendered.links.is_empty() {
+                                    cached.links = rendered
+                                        .links
+                                        .into_iter()
+                                        .take(8)
+                                        .map(|(href, text)| CachedLink { href, text })
+                                        .collect();
+                                }
+                            }
+                        }
                     }
                 }
             }
+            cached
         }
+    };
+    let tokens = u64::from(crate::skills::estimate_tokens(&cached.content));
+    if tokens > cap {
+        return Err(format!(
+            "fetch_url response needs {tokens} tokens and exceeds the limit of {cap} tokens for this agent."
+        ));
     }
     if !cached.content.trim().is_empty() {
-        write_cache(ctx.app, &canonical, &cached);
+        write_cache(ctx.app, &canonical, cap, &cached);
     }
     Ok(render(&canonical, &cached))
+}
+
+/// Tokens this response may use. The agent and the subagent have their own window.
+fn token_cap(ctx: &ToolContext<'_>) -> u64 {
+    MAX_TOKENS.min(ctx.context_room_tokens.unwrap_or(MAX_TOKENS))
 }
 
 pub(crate) fn needs_rendered_text(html: &str, content: &str) -> bool {
@@ -303,14 +352,239 @@ fn is_ip_literal(host: &str) -> bool {
     false
 }
 
+/// An address a public page can live on. Everything else stays inside the machine.
+fn is_global_ip(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => is_global_v4(v4),
+        IpAddr::V6(v6) => {
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return is_global_v4(v4);
+            }
+            let segments = v6.segments();
+            let unique_local = (segments[0] & 0xfe00) == 0xfc00;
+            let link_local = (segments[0] & 0xffc0) == 0xfe80;
+            !(v6.is_loopback()
+                || v6.is_unspecified()
+                || v6.is_multicast()
+                || unique_local
+                || link_local)
+        }
+    }
+}
+
+fn is_global_v4(v4: Ipv4Addr) -> bool {
+    let octets = v4.octets();
+    let carrier_grade = octets[0] == 100 && (octets[1] & 0xc0) == 64;
+    !(v4.is_private()
+        || v4.is_loopback()
+        || v4.is_link_local()
+        || v4.is_broadcast()
+        || v4.is_unspecified()
+        || v4.is_multicast()
+        || carrier_grade
+        || octets[0] == 0)
+}
+
+async fn resolve_host(host: &str) -> Result<Vec<SocketAddr>, String> {
+    let target = format!("{host}:0");
+    let addrs = tokio::task::spawn_blocking(move || {
+        target
+            .to_socket_addrs()
+            .map(|iter| iter.collect::<Vec<SocketAddr>>())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+    .map_err(|error| error.to_string())?;
+    Ok(addrs)
+}
+
+/// Refuses a host that points back into the machine or into a private network.
+struct PublicResolver;
+
+impl Resolve for PublicResolver {
+    fn resolve(&self, name: Name) -> Resolving {
+        let host = name.as_str().to_string();
+        Box::pin(async move {
+            let addrs = resolve_host(&host).await.map_err(|error| {
+                Box::new(std::io::Error::other(error)) as Box<dyn std::error::Error + Send + Sync>
+            })?;
+            if addrs.is_empty() {
+                return Err(std::io::Error::other("fetch_url could not resolve the host.").into());
+            }
+            if addrs.iter().any(|addr| !is_global_ip(addr.ip())) {
+                return Err(std::io::Error::other(
+                    "fetch_url refused: the host resolves to an internal or private address.",
+                )
+                .into());
+            }
+            Ok(Box::new(addrs.into_iter()) as Addrs)
+        })
+    }
+}
+
+/// True when the URL points at a host the public internet can reach.
+pub async fn host_is_public(url: &str) -> bool {
+    let Some(parsed) = reqwest::Url::parse(url).ok() else {
+        return false;
+    };
+    let Some(host) = parsed.host_str().map(bare_host) else {
+        return false;
+    };
+    if host.is_empty() || is_blocked_host(&host) || is_ip_literal(&host) {
+        return false;
+    }
+    match resolve_host(&host).await {
+        Ok(addrs) => !addrs.is_empty() && addrs.iter().all(|addr| is_global_ip(addr.ip())),
+        Err(_) => false,
+    }
+}
+
 pub fn allows_result_url_with(raw: &str, policy: FetchPolicy) -> bool {
     canonicalize_url_with(raw, policy).is_ok()
 }
 
 #[derive(Debug)]
 pub struct FetchedPage {
-    pub html: String,
+    pub body: String,
+    pub content_type: String,
     pub final_url: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BodyKind {
+    Html,
+    Text,
+    Binary,
+}
+
+const TEXT_EXTENSIONS: &[&str] = &[
+    "txt",
+    "md",
+    "markdown",
+    "rst",
+    "json",
+    "jsonl",
+    "ndjson",
+    "xml",
+    "yaml",
+    "yml",
+    "toml",
+    "csv",
+    "tsv",
+    "js",
+    "mjs",
+    "cjs",
+    "jsx",
+    "ts",
+    "tsx",
+    "html",
+    "htm",
+    "css",
+    "scss",
+    "sass",
+    "less",
+    "py",
+    "rs",
+    "go",
+    "java",
+    "kt",
+    "kts",
+    "swift",
+    "c",
+    "h",
+    "cc",
+    "cpp",
+    "hpp",
+    "cs",
+    "rb",
+    "php",
+    "pl",
+    "lua",
+    "sh",
+    "bash",
+    "zsh",
+    "fish",
+    "ps1",
+    "sql",
+    "graphql",
+    "gql",
+    "proto",
+    "ini",
+    "cfg",
+    "conf",
+    "env",
+    "properties",
+    "lock",
+    "svelte",
+    "vue",
+    "patch",
+    "diff",
+    "log",
+    "tex",
+];
+
+fn body_kind(content_type: &str, url: &str) -> BodyKind {
+    let mime = content_type
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    if mime.contains("text/html") || mime.contains("application/xhtml+xml") {
+        return BodyKind::Html;
+    }
+    if mime.is_empty() {
+        return if is_text_path(url) {
+            BodyKind::Text
+        } else {
+            BodyKind::Html
+        };
+    }
+    if mime.starts_with("text/")
+        || mime.contains("json")
+        || mime.contains("xml")
+        || mime.contains("javascript")
+        || mime.contains("ecmascript")
+        || mime.contains("yaml")
+        || mime.contains("toml")
+        || mime.contains("graphql")
+        || mime.contains("csv")
+        || mime.contains("markdown")
+        || mime.contains("x-sh")
+        || mime.contains("x-httpd-php")
+        || mime.contains("sql")
+    {
+        return BodyKind::Text;
+    }
+    BodyKind::Binary
+}
+
+fn is_text_path(url: &str) -> bool {
+    let path = reqwest::Url::parse(url)
+        .map(|parsed| parsed.path().to_ascii_lowercase())
+        .unwrap_or_default();
+    let name = path.rsplit('/').next().unwrap_or("").to_string();
+    if matches!(
+        name.as_str(),
+        "dockerfile" | "makefile" | "license" | "readme"
+    ) {
+        return true;
+    }
+    let Some((_, ext)) = name.rsplit_once('.') else {
+        return false;
+    };
+    TEXT_EXTENSIONS.contains(&ext)
+}
+
+fn file_name_of(url: &str) -> String {
+    let path = reqwest::Url::parse(url)
+        .map(|parsed| parsed.path().to_string())
+        .unwrap_or_default();
+    path.rsplit('/')
+        .next()
+        .filter(|name| !name.is_empty())
+        .unwrap_or("page")
+        .to_string()
 }
 
 pub struct BrowserSession {
@@ -334,6 +608,7 @@ impl BrowserSession {
             .gzip(true)
             .brotli(true)
             .zstd(true)
+            .dns_resolver(Arc::new(PublicResolver))
             .build()
             .expect("reqwest client must build");
         Self {
@@ -348,6 +623,25 @@ impl BrowserSession {
         url: &str,
         site: &'static str,
         referer: Option<String>,
+    ) -> Result<FetchedPage, String> {
+        self.request(url, site, referer, true).await
+    }
+
+    pub async fn get_any(
+        &self,
+        url: &str,
+        site: &'static str,
+        referer: Option<String>,
+    ) -> Result<FetchedPage, String> {
+        self.request(url, site, referer, false).await
+    }
+
+    async fn request(
+        &self,
+        url: &str,
+        site: &'static str,
+        referer: Option<String>,
+        require_html: bool,
     ) -> Result<FetchedPage, String> {
         let canonical = canonicalize_url_with(url, self.policy)?;
         let mut current = canonical;
@@ -454,24 +748,31 @@ impl BrowserSession {
                 .and_then(|value| value.to_str().ok())
                 .unwrap_or("")
                 .to_lowercase();
-            if !content_type.contains("text/html")
+            if require_html
+                && !content_type.contains("text/html")
                 && !content_type.contains("application/xhtml+xml")
             {
                 return Err("fetch_url page is not HTML.".into());
             }
-            let bytes = response
-                .bytes()
+            let mut body = Vec::new();
+            let mut response = response;
+            while let Some(chunk) = response
+                .chunk()
                 .await
-                .map_err(|error| format!("fetch_url read body: {error}"))?;
-            if bytes.len() > MAX_BYTES {
-                return Err("fetch_url response exceeded 1.5 MB.".into());
+                .map_err(|error| format!("fetch_url read body: {error}"))?
+            {
+                if body.len().saturating_add(chunk.len()) > MAX_RAW_BYTES {
+                    return Err("fetch_url response exceeded 8 MB.".into());
+                }
+                body.extend_from_slice(&chunk);
             }
-            let html = String::from_utf8_lossy(&bytes).to_string();
-            if html.trim().len() < 20 {
+            let body = String::from_utf8_lossy(&body).to_string();
+            if body.trim().is_empty() {
                 return Err("fetch_url response body was empty.".into());
             }
             return Ok(FetchedPage {
-                html,
+                body,
+                content_type,
                 final_url: current,
             });
         }
@@ -628,18 +929,18 @@ fn cache_root(app: Option<&tauri::AppHandle>) -> Option<std::path::PathBuf> {
     super::tool_cache_dir(app, "fetch-url")
 }
 
-fn cache_key(canonical: &str) -> String {
+fn cache_key(canonical: &str, cap: u64) -> String {
     use std::collections::hash_map::DefaultHasher;
     use std::hash::{Hash, Hasher};
     let mut hasher = DefaultHasher::new();
     canonical.hash(&mut hasher);
-    16_000u32.hash(&mut hasher);
+    cap.hash(&mut hasher);
     format!("{:016x}.json", hasher.finish())
 }
 
-fn read_cache(app: Option<&tauri::AppHandle>, canonical: &str) -> Option<CachedResponse> {
+fn read_cache(app: Option<&tauri::AppHandle>, canonical: &str, cap: u64) -> Option<CachedResponse> {
     let root = cache_root(app)?;
-    let path = root.join(cache_key(canonical));
+    let path = root.join(cache_key(canonical, cap));
     let raw = std::fs::read_to_string(&path).ok()?;
     let cached: CachedResponse = serde_json::from_str(&raw).ok()?;
     if now_secs().saturating_sub(cached.cached_at_secs) > CACHE_TTL_SECS {
@@ -648,11 +949,44 @@ fn read_cache(app: Option<&tauri::AppHandle>, canonical: &str) -> Option<CachedR
     Some(cached)
 }
 
-fn write_cache(app: Option<&tauri::AppHandle>, canonical: &str, cached: &CachedResponse) {
+fn write_cache(app: Option<&tauri::AppHandle>, canonical: &str, cap: u64, cached: &CachedResponse) {
     let Some(root) = cache_root(app) else { return };
-    let path = root.join(cache_key(canonical));
-    if let Ok(text) = serde_json::to_string(cached) {
-        let _ = std::fs::write(&path, text);
+    let path = root.join(cache_key(canonical, cap));
+    let Ok(text) = serde_json::to_string(cached) else {
+        return;
+    };
+    if text.len() > MAX_CACHE_BYTES {
+        return;
+    }
+    prune_cache(&root);
+    let _ = std::fs::write(&path, text);
+}
+
+/// Keep the cache from growing without a bound.
+fn prune_cache(root: &std::path::Path) {
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return;
+    };
+    let mut files: Vec<(std::time::SystemTime, std::path::PathBuf)> = Vec::new();
+    for entry in entries.flatten() {
+        let Ok(metadata) = entry.metadata() else {
+            continue;
+        };
+        if !metadata.is_file() {
+            continue;
+        }
+        let Ok(modified) = metadata.modified() else {
+            continue;
+        };
+        files.push((modified, entry.path()));
+    }
+    if files.len() <= MAX_CACHE_ENTRIES {
+        return;
+    }
+    files.sort_by_key(|(modified, _)| *modified);
+    let excess = files.len() - MAX_CACHE_ENTRIES;
+    for (_, path) in files.into_iter().take(excess) {
+        let _ = std::fs::remove_file(path);
     }
 }
 
@@ -678,14 +1012,24 @@ impl ContentParser {
         if html.trim().is_empty() {
             return ParsedPage::default();
         }
-        super::tool_utils::readable::parse_with(html, base_url, FetchPolicy::public_https())
+        super::tool_utils::readable::parse_with(
+            html,
+            base_url,
+            FetchPolicy::public_https(),
+            super::tool_utils::readable::MAX_CONTENT_LENGTH,
+        )
     }
 
-    pub fn parse_with(html: &str, base_url: &str, policy: FetchPolicy) -> ParsedPage {
+    pub fn parse_with(
+        html: &str,
+        base_url: &str,
+        policy: FetchPolicy,
+        max_content_length: usize,
+    ) -> ParsedPage {
         if html.trim().is_empty() {
             return ParsedPage::default();
         }
-        super::tool_utils::readable::parse_with(html, base_url, policy)
+        super::tool_utils::readable::parse_with(html, base_url, policy, max_content_length)
     }
 }
 

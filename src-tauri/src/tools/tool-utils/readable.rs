@@ -7,7 +7,8 @@ use crate::tools::fetch_url::{allows_result_url_with, FetchPolicy, ParsedLink, P
 
 const MAX_TITLE_LENGTH: usize = 300;
 const MAX_DESCRIPTION_LENGTH: usize = 500;
-const MAX_CONTENT_LENGTH: usize = 16_000;
+#[cfg(test)]
+pub const MAX_CONTENT_LENGTH: usize = 16_000;
 const MAX_LINK_TEXT_LENGTH: usize = 200;
 const MAX_LINKS: usize = 8;
 const MIN_MAIN_CHARS: usize = 80;
@@ -48,7 +49,12 @@ const MAIN_SELECTORS: &[&str] = &[
     ".post-content",
 ];
 
-pub fn parse_with(html: &str, base_url: &str, policy: FetchPolicy) -> ParsedPage {
+pub fn parse_with(
+    html: &str,
+    base_url: &str,
+    policy: FetchPolicy,
+    max_content_length: usize,
+) -> ParsedPage {
     if html.trim().is_empty() {
         return ParsedPage::default();
     }
@@ -59,7 +65,7 @@ pub fn parse_with(html: &str, base_url: &str, policy: FetchPolicy) -> ParsedPage
     let mut seen = HashSet::new();
     let mut content = String::new();
     append_element(root, base_url, policy, &mut content, &mut links, &mut seen);
-    let content = truncate(&normalize_text(&content), MAX_CONTENT_LENGTH);
+    let content = truncate(&normalize_text(&content), max_content_length);
     let description = extract_description(&document, &content);
     ParsedPage {
         title,

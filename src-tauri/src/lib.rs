@@ -7,6 +7,7 @@ mod catalog;
 mod chat;
 mod checkpoints;
 mod compat;
+mod crash;
 mod host_context;
 mod lsp;
 mod lsp_client;
@@ -88,59 +89,105 @@ impl LocalWorkspace {
     }
 }
 
+static CANCEL_REGISTRY: OnceLock<CancelRegistry> = OnceLock::new();
+
+/// The registry lives outside the Tauri state so a running tool can read it.
+pub(crate) fn cancel_registry() -> &'static CancelRegistry {
+    CANCEL_REGISTRY.get_or_init(CancelRegistry::default)
+}
+
 #[derive(Default)]
 pub(crate) struct CancelRegistry {
-    handles: Mutex<std::collections::HashMap<String, oneshot::Sender<()>>>,
+    handles: Mutex<std::collections::HashMap<String, CancelEntry>>,
+}
+
+struct CancelEntry {
+    sender: Option<oneshot::Sender<()>>,
+    flag: std::sync::Arc<AtomicBool>,
 }
 
 impl CancelRegistry {
-    pub(crate) fn register(&self, id: String) -> oneshot::Receiver<()> {
+    /// Register a turn. The flag lets a running tool see the interrupt.
+    pub(crate) fn register(
+        &self,
+        id: String,
+    ) -> (std::sync::Arc<AtomicBool>, oneshot::Receiver<()>) {
         let (tx, rx) = oneshot::channel();
+        let flag = std::sync::Arc::new(AtomicBool::new(false));
         let mut handles = self.handles.lock().expect("cancel lock poisoned");
-        if let Some(previous) = handles.insert(id, tx) {
-            let _ = previous.send(());
+        if let Some(previous) = handles.insert(
+            id,
+            CancelEntry {
+                sender: Some(tx),
+                flag: flag.clone(),
+            },
+        ) {
+            previous.flag.store(true, Ordering::SeqCst);
+            if let Some(sender) = previous.sender {
+                let _ = sender.send(());
+            }
         }
-        rx
+        (flag, rx)
     }
 
     pub(crate) fn cancel(&self, id: &str) -> bool {
         let mut handles = self.handles.lock().expect("cancel lock poisoned");
-        if let Some(tx) = handles.remove(id) {
-            let _ = tx.send(());
-            true
-        } else {
-            false
+        let Some(entry) = handles.get_mut(id) else {
+            return false;
+        };
+        let was_cancelled = entry.flag.swap(true, Ordering::SeqCst);
+        if let Some(sender) = entry.sender.take() {
+            let _ = sender.send(());
         }
+        !was_cancelled
     }
 
-    pub(crate) fn clear(&self, id: &str) {
+    pub(crate) fn clear(&self, id: &str, flag: &std::sync::Arc<AtomicBool>) {
         let mut handles = self.handles.lock().expect("cancel lock poisoned");
-        handles.remove(id);
+        let same_turn = handles
+            .get(id)
+            .is_some_and(|entry| std::sync::Arc::ptr_eq(&entry.flag, flag));
+        if same_turn {
+            handles.remove(id);
+        }
     }
 }
 
 pub(crate) struct CancelHandle<'a> {
     registry: &'a CancelRegistry,
     id: String,
+    flag: std::sync::Arc<AtomicBool>,
 }
 
 impl<'a> CancelHandle<'a> {
-    pub(crate) fn new(registry: &'a CancelRegistry, id: String) -> (Self, oneshot::Receiver<()>) {
-        let rx = registry.register(id.clone());
-        (Self { registry, id }, rx)
+    pub(crate) fn new(
+        registry: &'a CancelRegistry,
+        id: String,
+    ) -> (Self, std::sync::Arc<AtomicBool>, oneshot::Receiver<()>) {
+        let (flag, rx) = registry.register(id.clone());
+        (
+            Self {
+                registry,
+                id,
+                flag: flag.clone(),
+            },
+            flag,
+            rx,
+        )
     }
 }
 
 impl Drop for CancelHandle<'_> {
     fn drop(&mut self) {
-        self.registry.clear(&self.id);
+        self.registry.clear(&self.id, &self.flag);
     }
 }
 
 #[tauri::command]
-fn cancel_running_task(state: State<'_, CancelRegistry>, session_id: String) -> bool {
-    let cancelled = state.cancel(&session_id);
+fn cancel_running_task(session_id: String) -> bool {
+    let cancelled = crate::cancel_registry().cancel(&session_id);
     tools::ask_user::ask_user_registry().drain();
+    tools::background::stop_session(&session_id);
     cancelled
 }
 
@@ -180,9 +227,12 @@ fn window_close(window: tauri::WebviewWindow) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn webview_log(level: String, message: String) {
+fn webview_log(app: tauri::AppHandle, level: String, message: String) {
     match level.as_str() {
-        "error" => eprintln!("[webview] ERROR {message}"),
+        "error" => {
+            eprintln!("[webview] ERROR {message}");
+            crash::record(&app, &format!("webview error: {message}"));
+        }
         "warn" => eprintln!("[webview] WARN {message}"),
         "debug" => println!("[webview] DEBUG {message}"),
         _ => println!("[webview] {message}"),
@@ -727,7 +777,6 @@ pub fn run() {
             path: Mutex::new(parse_workspace_arg()),
         })
         .manage(lsp_client::LspHub::new())
-        .manage(CancelRegistry::default())
         .invoke_handler(tauri::generate_handler![
             set_minimize_to_tray,
             get_minimize_to_tray,
@@ -808,6 +857,7 @@ pub fn run() {
             maintenance::clear_app_cache,
         ])
         .setup(|app| {
+            crash::install(app.handle().clone());
             restore_last_workspace(app.handle());
             if let Ok(config_dir) = paths::config_dir(app.handle()) {
                 let _ = std::fs::create_dir_all(&config_dir);

@@ -29,9 +29,16 @@ export const useComposerStore = create<ComposerStore>((set) => ({
   setMode: (next) => set({ mode: next }),
   toggleMode: () => set((state) => ({ mode: state.mode === "prompt" ? "shell" : "prompt" })),
   addAttachments: (items) =>
-    set((state) => ({
-      attachments: [...state.attachments, ...items].slice(0, MAX_CHAT_ATTACHMENTS),
-    })),
+    set((state) => {
+      const seen = new Set(state.attachments.map((item) => item.id));
+      const next = [...state.attachments];
+      for (const item of items) {
+        if (seen.has(item.id)) continue;
+        seen.add(item.id);
+        next.push(item);
+      }
+      return { attachments: next.slice(0, MAX_CHAT_ATTACHMENTS) };
+    }),
   removeAttachment: (id) =>
     set((state) => ({ attachments: state.attachments.filter((item) => item.id !== id) })),
   setAttachments: (items) => set({ attachments: items }),

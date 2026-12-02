@@ -69,6 +69,10 @@ pub struct SessionRecord {
     pub model_context: Option<ModelContext>,
     #[serde(default, skip_serializing_if = "spent_is_zero")]
     pub spent_usd: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_id: Option<String>,
 }
 
 fn spent_is_zero(value: &f64) -> bool {
@@ -240,6 +244,8 @@ fn empty_snapshot() -> SessionsSnapshot {
             redo: None,
             model_context: None,
             spent_usd: 0.0,
+            provider_id: None,
+            model_id: None,
         }],
     }
 }
@@ -360,6 +366,8 @@ pub fn begin_child_session(
     title: &str,
     prompt: &str,
     workspace_path: Option<String>,
+    provider_id: &str,
+    model_id: &str,
 ) -> Result<String, SessionError> {
     write_child_session(
         app,
@@ -373,6 +381,8 @@ pub fn begin_child_session(
         },
         Vec::new(),
         workspace_path,
+        provider_id,
+        model_id,
     )
 }
 
@@ -415,6 +425,8 @@ pub fn write_child_session(
     text: ChildSessionText<'_>,
     tool_rounds: Vec<crate::chat::ToolRoundTrace>,
     workspace_path: Option<String>,
+    provider_id: &str,
+    model_id: &str,
 ) -> Result<String, SessionError> {
     let ChildSessionText {
         prompt,
@@ -447,6 +459,8 @@ pub fn write_child_session(
         redo: None,
         model_context: None,
         spent_usd: 0.0,
+        provider_id: nonempty(provider_id.to_string()),
+        model_id: nonempty(model_id.to_string()),
     };
     write_session_record(app, &mut session)?;
     Ok(id)
@@ -517,6 +531,8 @@ pub(crate) fn read_session_record(
             redo: None,
             model_context: None,
             spent_usd: 0.0,
+            provider_id: None,
+            model_id: None,
         });
     }
     let raw = std::fs::read_to_string(&path).map_err(|e| SessionError::Io(e.to_string()))?;

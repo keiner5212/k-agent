@@ -27,7 +27,7 @@ import {
 import { Dialog } from "@/components/Dialog";
 import type { LineKind } from "@/components/LineEditor";
 import { ReadOnlyEditorDialog } from "@/features/chat/ReadOnlyEditorDialog";
-import { resolveVisionModel, toolCallTokens } from "@/lib/context-usage";
+import { conversationTokens, resolveVisionModel, toolCallTokens } from "@/lib/context-usage";
 import { runDiffLinesJob } from "@/lib/jobs";
 import { mcpToolRefs, useMcpServersStore, type McpToolRef } from "@/lib/mcp-servers";
 import { useProvidersStore } from "@/lib/providers";
@@ -680,10 +680,42 @@ const TaskChatDialog = ({
   const { t } = useTranslation();
   const [session, setSession] = useState<SessionRecord | null>(null);
   const [missing, setMissing] = useState(false);
+  const providers = useProvidersStore((state) => state.providers);
   const messages = useMemo(
     () => liveChildMessages(showChildReasoning(session?.messages ?? []), live),
     [live, session],
   );
+  const childSelection = useMemo(() => {
+    const providerId = session?.providerId;
+    const modelId = session?.modelId;
+    if (!providerId || !modelId) return null;
+    return { providerId, modelId };
+  }, [session?.modelId, session?.providerId]);
+  const vision = useMemo(
+    () => resolveVisionModel(providers, childSelection),
+    [childSelection, providers],
+  );
+  const usedTokens = useMemo(() => conversationTokens(messages, vision), [messages, vision]);
+  const modelLabel = useMemo(() => {
+    if (!childSelection) return "";
+    for (const provider of providers) {
+      if (provider.id !== childSelection.providerId) continue;
+      const found = provider.models.find((item) => item.id === childSelection.modelId);
+      if (found) {
+        return `${provider.name} / ${found.displayName ?? found.id}`;
+      }
+    }
+    return childSelection.modelId;
+  }, [childSelection, providers]);
+  const windowTokens = useMemo(() => {
+    if (!childSelection) return 0;
+    for (const provider of providers) {
+      if (provider.id !== childSelection.providerId) continue;
+      const found = provider.models.find((item) => item.id === childSelection.modelId);
+      if (found?.contextWindow) return found.contextWindow;
+    }
+    return 0;
+  }, [childSelection, providers]);
   const waiting =
     live &&
     !messages.some((message) => assistantIsAnswering(message) || assistantIsThinking(message));
@@ -740,6 +772,19 @@ const TaskChatDialog = ({
     >
       <div className="chat-thread-host">
         {missing ? <p className="task-chat__status">{t("chat.tools.taskMissing")}</p> : null}
+        <div className="task-chat__meta">
+          <span className="task-chat__meta-model">
+            {modelLabel || t("chat.tools.taskModelUnknown")}
+          </span>
+          <span className="task-chat__meta-context">
+            {windowTokens > 0
+              ? t("chat.tools.taskContext", {
+                  used: formatContextWindow(usedTokens),
+                  window: formatContextWindow(windowTokens),
+                })
+              : formatContextWindow(usedTokens)}
+          </span>
+        </div>
         <ChatTranscript messages={messages} sessionId={sessionId} actions={false} peer="parent">
           <div className="chat-thread__reserve">{waiting ? <ChatWaitingLine /> : null}</div>
         </ChatTranscript>

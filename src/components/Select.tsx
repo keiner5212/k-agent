@@ -10,6 +10,7 @@ import {
   type UIEvent,
 } from "react";
 import { createPortal } from "react-dom";
+import { registerPopover } from "@/lib/dialog-stack";
 
 type SelectOption = {
   value: string;
@@ -155,6 +156,11 @@ export const Select = ({
 
   useEffect(() => {
     if (!open) return;
+    return registerPopover();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
 
     const onPointer = (event: MouseEvent): void => {
       const target = event.target as Node | null;
@@ -241,6 +247,11 @@ export const Select = ({
       event.preventDefault();
       const option = options[activeIndex];
       if (option) choose(option.value);
+      return;
+    }
+    if (event.key === "Tab") {
+      event.preventDefault();
+      close();
     }
   };
 
@@ -286,6 +297,7 @@ export const Select = ({
               className="select-menu"
               role="listbox"
               tabIndex={-1}
+              data-portal-overlay="true"
               data-placement={menuPos.placement}
               style={{
                 top: menuPos.top,

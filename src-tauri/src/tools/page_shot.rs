@@ -99,6 +99,8 @@ pub async fn execute_async(arguments: &str, ctx: &ToolContext<'_>) -> ToolOutcom
         Ok(png) => png,
         Err(message) => return context_error(None, &message),
     };
+    // A provider refuses an image with an extreme aspect ratio and the chat stops.
+    let png = crate::utils::image::normalize_png(png);
     let encoded = BASE64.encode(&png);
     let selector_label = shot.selector.clone().unwrap_or_default();
     let local_count = shot.local_storage.len() as i64;

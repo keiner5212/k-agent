@@ -342,10 +342,10 @@ async fn bing_page(
             return Ok(Vec::new());
         }
     };
-    if let Some(status) = detect_block_status(&fetched.html) {
+    if let Some(status) = detect_block_status(&fetched.body) {
         return Err(format!("Search blocked ({status})"));
     }
-    Ok(parse_bing_results(&fetched.html, policy))
+    Ok(parse_bing_results(&fetched.body, policy))
 }
 
 async fn duck_page(
@@ -368,10 +368,10 @@ async fn duck_page(
             return Ok(Vec::new());
         }
     };
-    if duck_blocked(&fetched.html) {
+    if duck_blocked(&fetched.body) {
         return Err("Search blocked".to_string());
     }
-    Ok(parse_duck_results(&fetched.html, policy))
+    Ok(parse_duck_results(&fetched.body, policy))
 }
 
 fn duck_blocked(html: &str) -> bool {

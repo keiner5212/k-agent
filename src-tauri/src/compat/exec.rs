@@ -1,14 +1,6 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-/// Program and arguments unchanged. Batch files use `command` instead.
-pub fn resolve(program: &str, args: &[String]) -> (OsString, Vec<OsString>) {
-    (
-        OsString::from(program),
-        args.iter().map(OsString::from).collect(),
-    )
-}
-
 /// A command the host can start. Batch files go through `cmd /C`.
 pub fn command(program: &str, args: &[String]) -> std::process::Command {
     #[cfg(windows)]
@@ -151,13 +143,6 @@ mod tests {
             line,
             "\"call \"C:\\Program Files\\tool.cmd\" one \"two words\" \""
         );
-    }
-
-    #[test]
-    fn resolve_keeps_the_program_on_unix() {
-        let (program, args) = resolve("ls", &["-la".to_string()]);
-        assert_eq!(program, OsString::from("ls"));
-        assert_eq!(args, vec![OsString::from("-la")]);
     }
 
     #[test]
