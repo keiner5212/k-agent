@@ -1,5 +1,3 @@
-import type { TFunction } from "i18next";
-import { resolveAgentMeta } from "@/lib/builtin-agents";
 import { mcpToolWire } from "@/lib/mcp-servers";
 import type { AgentContext, AgentMeta, AgentSkillRef } from "@/types/agents";
 import type { AgentsMdFile } from "@/types/agents-md";
@@ -382,10 +380,3 @@ export const composeAgentSystem = (
   if (hasTool(agent, "page_shot")) parts.push(tagged("visual-check", VISUAL, shape));
   return parts.join("\n\n");
 };
-
-export const resolveAgentSystem = (
-  key: string,
-  agentContexts: AgentContext[],
-  skillContexts: SkillContext[],
-  t: TFunction,
-): string => composeAgentSystem(resolveAgentMeta(key, agentContexts, t), skillContexts);

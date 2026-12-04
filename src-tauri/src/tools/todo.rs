@@ -128,7 +128,7 @@ impl Tool for TodoTool {
 
 fn apply(ctx: &ToolContext<'_>, incoming: Vec<Incoming>) -> Result<ToolOutcome, String> {
     let current = read_current(ctx)?;
-    let staged = replace_list(incoming, &current)?;
+    let staged = replace_list(incoming, &current);
     let changed = staged.final_todos != current;
     if changed {
         persist_with_event(ctx, staged.final_todos.clone(), staged.diff.clone())?;
@@ -293,12 +293,12 @@ fn json_kind(value: &Value) -> &'static str {
     }
 }
 
-fn replace_list(incoming: Vec<Incoming>, current: &[TodoItem]) -> Result<Staged, String> {
+fn replace_list(incoming: Vec<Incoming>, current: &[TodoItem]) -> Staged {
     let next = assign_ids(incoming, current);
-    Ok(Staged {
+    Staged {
         final_todos: next.clone(),
         diff: diff_lists(current, &next),
-    })
+    }
 }
 
 fn assign_ids(incoming: Vec<Incoming>, current: &[TodoItem]) -> Vec<TodoItem> {
@@ -549,8 +549,7 @@ mod tests {
                 }]
             })),
             &current,
-        )
-        .expect("replace");
+        );
         assert_eq!(staged.final_todos[0].id, "step-1");
         assert_eq!(staged.final_todos[0].status, TodoStatus::InProgress);
         assert_eq!(staged.final_todos[0].priority, 8);
@@ -568,8 +567,7 @@ mod tests {
                 }]
             })),
             &[],
-        )
-        .expect("replace");
+        );
         assert_eq!(staged.final_todos[0].id, "t1");
         assert_eq!(staged.final_todos[0].priority, 2);
         assert_eq!(staged.diff.added.len(), 1);
@@ -578,7 +576,7 @@ mod tests {
     #[test]
     fn empty_list_clears() {
         let current = vec![item("t1", "Run tests", TodoStatus::Pending, 5)];
-        let staged = replace_list(todos(json!({ "todos": [] })), &current).expect("replace");
+        let staged = replace_list(todos(json!({ "todos": [] })), &current);
         assert!(staged.final_todos.is_empty());
         assert!(staged.diff.cleared);
     }

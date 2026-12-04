@@ -6,6 +6,7 @@ import { IconButton } from "@/components/IconButton";
 import { Table, type TableColumn } from "@/components/Table";
 import { highlightMatch } from "@/lib/highlight";
 import { useSkillsStore } from "@/lib/skills";
+import { nextTabIndex, tabStep } from "@/lib/tab-strip";
 import { hydrateWorkspaceConfig } from "@/lib/workspace-config";
 import { useAgentsStore } from "@/lib/agents";
 import { formatContextWindow } from "@/types/providers";
@@ -70,17 +71,37 @@ export const SkillsPanel = ({ query }: SkillsPanelProps): ReactNode => {
 
       {error ? <p className="form-error">{error}</p> : null}
 
-      <div className="skills-panel__tabs" role="tablist">
+      <div
+        className="skills-panel__tabs"
+        role="tablist"
+        onKeyDown={(event) => {
+          const step = tabStep(event.key);
+          if (step === 0) return;
+          event.preventDefault();
+          const next = nextTabIndex(
+            tabs.length,
+            tabs.findIndex((entry) => entry.id === tab),
+            step,
+            (index) => tabs[index]?.available === true,
+          );
+          const entry = tabs[next];
+          if (!entry) return;
+          setTab(entry.id);
+          event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+        }}
+      >
         {tabs.map((entry) => {
           const labelKey = entry.id === "global" ? "skills.context.global" : "skills.context.local";
           const isActive = entry.id === tab;
           return (
             <button
               key={entry.id}
+              id={`skills-panel-tab-${entry.id}`}
               type="button"
               role="tab"
               aria-selected={isActive}
               aria-controls="skills-panel-tab-panel"
+              tabIndex={isActive ? 0 : -1}
               disabled={!entry.available}
               className="skills-panel__tab"
               data-active={isActive ? "true" : "false"}
@@ -93,7 +114,13 @@ export const SkillsPanel = ({ query }: SkillsPanelProps): ReactNode => {
         })}
       </div>
 
-      <div id="skills-panel-tab-panel" role="tabpanel" className="skills-panel__panel" key={tab}>
+      <div
+        id="skills-panel-tab-panel"
+        role="tabpanel"
+        aria-labelledby={`skills-panel-tab-${tab}`}
+        className="skills-panel__panel"
+        key={tab}
+      >
         {active ? (
           <SkillContextView
             context={active}

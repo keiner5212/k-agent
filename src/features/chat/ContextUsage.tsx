@@ -11,7 +11,7 @@ import {
 } from "@/lib/agent-system";
 import { useAgentsMdStore } from "@/lib/agents-md";
 import { useAgentsStore } from "@/lib/agents";
-import { appContextDirective, hostContextSection, loadHostContext } from "@/lib/app-context";
+import { hostContextSection, loadHostContext } from "@/lib/app-context";
 import { resolveAgentMeta } from "@/lib/builtin-agents";
 import { useComposerStore } from "@/lib/composer";
 import {
@@ -129,12 +129,10 @@ export const ContextUsage = (): ReactNode => {
     ]
       .filter((part) => part.length > 0)
       .join("\n\n");
-    const appContext = appContextDirective(responseLanguage, shape);
     const environment = hostContextSection(hostBody, shape);
     const systemParts: string[] = [];
     if (environment.length > 0) systemParts.push(environment);
     if (agentSystem.length > 0) systemParts.push(agentSystem);
-    if (appContext.length > 0) systemParts.push(appContext);
     const language = forceResponseLanguage ? responseLanguageDirective(responseLanguage) : "";
     const rules = buildAgentsMdRules(agentsMdFiles, shape);
     const tools = agent.tools ?? [];
@@ -149,11 +147,9 @@ export const ContextUsage = (): ReactNode => {
     sections.rules = rules;
     sections.toolDefinitions = toolDefinitionText(tools);
     sections.mcpTools = mcpToolDefinitionText(mcpServers);
-    sections.skills = loadedSkillOutputs(modelMessages).join("\n\n");
     sections.subagentDefinitions = roster
       .map((item) => `- \`${item.name}\`: ${item.purpose}`)
       .join("\n");
-    sections.conversation = conversationText(modelMessages);
     return { extras, sections };
   }, [
     agent,
@@ -166,12 +162,17 @@ export const ContextUsage = (): ReactNode => {
     forceResponseLanguage,
     loadedSkillKey,
     mcpServers,
-    modelMessages,
     responseLanguage,
     selection?.modelId,
     skillContexts,
     started,
   ]);
+  // The conversation text is only read when a section opens, so it stays out of the memo.
+  const sectionText = (id: ContextCategoryId): string => {
+    if (id === "conversation") return conversationText(modelMessages);
+    if (id === "skills") return loadedSkillOutputs(modelMessages).join("\n\n");
+    return breakdown.sections[id] ?? "";
+  };
   const usage = useMemo(
     () =>
       buildContextUsage({
@@ -308,9 +309,7 @@ export const ContextUsage = (): ReactNode => {
                     <button
                       type="button"
                       className="context-usage-dialog__button"
-                      onClick={() =>
-                        setPreview({ id: item.id, text: breakdown.sections[item.id] ?? "" })
-                      }
+                      onClick={() => setPreview({ id: item.id, text: sectionText(item.id) })}
                     >
                       {content}
                     </button>

@@ -1,8 +1,46 @@
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 pub fn canonicalize_path(path: &Path) -> io::Result<PathBuf> {
     dunce::canonicalize(path)
+}
+
+/// Canonicalize the path when it exists, otherwise the deepest existing
+/// ancestor with the missing tail appended.
+pub fn canonical_or_normalize(path: &Path) -> PathBuf {
+    if let Ok(canonical) = dunce::canonicalize(path) {
+        return canonical;
+    }
+    let mut suffix = Vec::new();
+    let mut cursor = path.to_path_buf();
+    while !cursor.exists() {
+        let Some(name) = cursor.file_name().map(|name| name.to_os_string()) else {
+            break;
+        };
+        suffix.push(name);
+        if !cursor.pop() {
+            break;
+        }
+    }
+    let mut base = dunce::canonicalize(&cursor).unwrap_or_else(|_| normalize(&cursor));
+    for name in suffix.into_iter().rev() {
+        base.push(name);
+    }
+    base
+}
+
+fn normalize(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            other => out.push(other.as_os_str()),
+        }
+    }
+    out
 }
 
 fn home_dir() -> Option<PathBuf> {

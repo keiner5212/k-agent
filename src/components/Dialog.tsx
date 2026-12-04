@@ -54,6 +54,7 @@ type DialogProps = {
   size?: DialogSize;
   placement?: DialogPlacement;
   surfaceStyle?: CSSProperties;
+  dismissible?: boolean;
 };
 
 export const Dialog = ({
@@ -65,12 +66,14 @@ export const Dialog = ({
   size = "default",
   placement = "fill",
   surfaceStyle,
+  dismissible = true,
 }: DialogProps): ReactNode => {
   const { t } = useTranslation();
   const titleId = useId();
   const stackId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const onOpenChangeRef = useRef(onOpenChange);
+  const dismissibleRef = useRef(dismissible);
   const [present, setPresent] = useState(open);
   const [phase, setPhase] = useState<DialogPhase>(open ? "open" : "closed");
   const topId = useSyncExternalStore(subscribeDialogs, topDialogId, topDialogId);
@@ -81,7 +84,8 @@ export const Dialog = ({
 
   useLayoutEffect(() => {
     onOpenChangeRef.current = onOpenChange;
-  }, [onOpenChange]);
+    dismissibleRef.current = dismissible;
+  }, [onOpenChange, dismissible]);
 
   useEffect(() => {
     if (!open) return;
@@ -114,7 +118,11 @@ export const Dialog = ({
 
   useLayoutEffect(() => {
     if (!present) return;
-    bindDialog(stackId, () => onOpenChangeRef.current(false));
+    bindDialog(stackId, () => {
+      if (!dismissibleRef.current) return false;
+      onOpenChangeRef.current(false);
+      return true;
+    });
     return () => releaseDialog(stackId);
   }, [present, stackId]);
 
@@ -154,7 +162,7 @@ export const Dialog = ({
   if (!present || typeof document === "undefined") return null;
 
   const onScrimMouseDown = (event: ReactMouseEvent<HTMLDivElement>): void => {
-    if (!isTop) return;
+    if (!isTop || !dismissibleRef.current) return;
     const target = event.target;
     if (!(target instanceof HTMLElement)) return;
     if (target.closest(".dialog-surface")) return;
@@ -185,9 +193,11 @@ export const Dialog = ({
               <h2 id={titleId} className="dialog-title">
                 {t(titleKey)}
               </h2>
-              <IconButton label={t("settings.close")} onClick={() => onOpenChange(false)}>
-                <X size={14} strokeWidth={1.5} />
-              </IconButton>
+              {dismissible ? (
+                <IconButton label={t("settings.close")} onClick={() => onOpenChange(false)}>
+                  <X size={14} strokeWidth={1.5} />
+                </IconButton>
+              ) : null}
             </div>
             <div className="dialog-body">{children}</div>
             {footer ? <div className="dialog-footer">{footer}</div> : null}

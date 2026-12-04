@@ -26,6 +26,36 @@ pub struct UpdateModelCatalogTool;
 
 impl Tool for UpdateModelCatalogTool {
     fn spec(&self) -> ToolSpec {
+        let reasoning = json!({
+            "type": "object",
+            "description": "How the model exposes thinking. `kind` picks the shape.",
+            "properties": {
+                "kind": { "type": "string", "enum": ["unsupported", "unknown", "thinking", "effort", "gemini-level", "gemini-budget", "anthropic-extended", "claude"] },
+                "modes": { "type": "array", "items": { "type": "string" }, "description": "thinking and gemini-budget." },
+                "defaultMode": { "type": "string" },
+                "lockedOn": { "type": "boolean" },
+                "anthropicDefaultMode": { "type": "string" },
+                "levels": { "type": "array", "items": { "type": "string" }, "description": "effort, gemini-level and claude." },
+                "defaultLevel": { "type": "string" },
+                "thinkingModes": { "type": "array", "items": { "type": "string" }, "description": "claude." },
+                "defaultThinking": { "type": "string" },
+                "defaultOn": { "type": "boolean", "description": "anthropic-extended." },
+                "interleaved": { "type": "boolean", "description": "anthropic-extended." }
+            },
+            "required": ["kind"]
+        });
+        let sampling = json!({
+            "type": "object",
+            "description": "Temperature contract. `kind` picks the shape.",
+            "properties": {
+                "kind": { "type": "string", "enum": ["fixed", "range"] },
+                "value": { "type": "number", "description": "fixed." },
+                "min": { "type": "number", "description": "range." },
+                "max": { "type": "number", "description": "range." },
+                "defaultValue": { "type": "number", "description": "range." }
+            },
+            "required": ["kind"]
+        });
         ToolSpec {
             name: NAME,
             description: DESCRIPTION,
@@ -59,7 +89,15 @@ impl Tool for UpdateModelCatalogTool {
                                     "description": "Wire contract. `known` and `native` are required for a new model.",
                                     "properties": {
                                         "known": { "type": "boolean" },
-                                        "native": { "type": "array", "items": { "type": "string" } }
+                                        "native": { "type": "array", "items": { "type": "string" } },
+                                        "reasoning": reasoning,
+                                        "sampling": sampling,
+                                        "tokenField": { "type": "string", "enum": ["maxTokens", "maxCompletionTokens"] },
+                                        "tiers": { "type": "array", "items": { "type": "string" }, "description": "Service tiers the model accepts." },
+                                        "tierMayReject": { "type": "boolean" },
+                                        "reasoningSplitOpenai": { "type": "boolean" },
+                                        "opus5DisableLimit": { "type": "boolean" },
+                                        "geminiTopP": { "type": "boolean" }
                                     }
                                 },
                                 "cost": {

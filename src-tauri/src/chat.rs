@@ -1848,7 +1848,7 @@ async fn send_openai_like(
     if let Some(temperature) = call.plan.temperature {
         body["temperature"] = json!(temperature);
     }
-    let mut completion_tokens =
+    let completion_tokens =
         call.plan.token_field == crate::request_profile::TokenField::MaxCompletionTokens;
     if completion_tokens {
         body["max_completion_tokens"] = json!(call.max_output);
@@ -1884,13 +1884,10 @@ async fn send_openai_like(
                 body.as_object_mut()
                     .map(|map| map.remove("max_completion_tokens"));
                 body["max_tokens"] = json!(call.max_output);
-                completion_tokens = false;
             } else {
                 body.as_object_mut().map(|map| map.remove("max_tokens"));
                 body["max_completion_tokens"] = json!(call.max_output);
-                completion_tokens = true;
             }
-            let _ = completion_tokens;
             if body.get("temperature").is_none() {
                 body["temperature"] = json!(DEFAULT_TEMPERATURE);
             } else {
@@ -3684,6 +3681,15 @@ pub struct CatalogUpdateResult {
 static CATALOG_RUN_ACTIVE: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
+/// Releases the run slot when the run ends, fails, or is dropped.
+struct CatalogRunSlot;
+
+impl Drop for CatalogRunSlot {
+    fn drop(&mut self) {
+        CATALOG_RUN_ACTIVE.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
 /// Update the model catalog of one provider with the app generation model.
 #[tauri::command]
 pub async fn run_catalog_update(
@@ -3696,9 +3702,8 @@ pub async fn run_catalog_update(
             "A catalog update is already running.".into(),
         ));
     }
-    let result = run_catalog_update_inner(&app, &input, &on_chunk).await;
-    CATALOG_RUN_ACTIVE.store(false, std::sync::atomic::Ordering::SeqCst);
-    result
+    let _slot = CatalogRunSlot;
+    run_catalog_update_inner(&app, &input, &on_chunk).await
 }
 
 async fn run_catalog_update_inner(

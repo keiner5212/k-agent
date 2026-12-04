@@ -225,11 +225,7 @@ fn write_json(path: &Path, value: &Value, secret: bool) -> Result<(), String> {
         fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }
     let json = serde_json::to_string_pretty(value).map_err(|error| error.to_string())?;
-    fs::write(path, json).map_err(|error| error.to_string())?;
-    if secret {
-        crate::paths::set_user_private(path);
-    }
-    Ok(())
+    crate::paths::write_atomic(path, &json, secret)
 }
 
 fn remove_file(path: &Path) -> Result<(), String> {

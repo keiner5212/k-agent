@@ -139,6 +139,41 @@ fn resolve_workspace(app: &AppHandle) -> Option<PathBuf> {
     state.path.lock().ok().and_then(|guard| guard.clone())
 }
 
+fn skill_roots(app: &AppHandle) -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    if let Ok(home) = app.path().home_dir() {
+        roots.push(global_skills_root(&home));
+    }
+    if let Some(workspace) = resolve_workspace(app) {
+        roots.push(local_skills_root(&workspace));
+    }
+    roots
+}
+
+/// The root must be one of the roots the backend hands out.
+fn ensure_skill_root(app: &AppHandle, root: &Path) -> Result<(), SkillError> {
+    let requested = pathutil::canonical_or_normalize(root);
+    if skill_roots(app)
+        .iter()
+        .any(|allowed| pathutil::canonical_or_normalize(allowed) == requested)
+    {
+        return Ok(());
+    }
+    Err(SkillError::Forbidden)
+}
+
+/// The path must sit inside one of the roots the backend hands out.
+fn ensure_skill_path(app: &AppHandle, path: &Path) -> Result<(), SkillError> {
+    let requested = pathutil::canonical_or_normalize(path);
+    if skill_roots(app)
+        .iter()
+        .any(|root| requested.starts_with(pathutil::canonical_or_normalize(root)))
+    {
+        return Ok(());
+    }
+    Err(SkillError::Forbidden)
+}
+
 pub(crate) fn has_skill_manifest(dir: &Path) -> bool {
     dir.join("SKILL.md").is_file() || dir.join("skill.md").is_file()
 }
@@ -495,8 +530,12 @@ pub(crate) fn find_skill_by_name(
 }
 
 #[tauri::command]
-pub async fn read_skill_meta(input: SkillPathInput) -> Result<SkillMeta, SkillError> {
+pub async fn read_skill_meta(
+    app: AppHandle,
+    input: SkillPathInput,
+) -> Result<SkillMeta, SkillError> {
     let root = resolve_root_path(&input.root_path)?;
+    ensure_skill_root(&app, &root)?;
     if !root.exists() {
         return Err(SkillError::NotFound(input.root_path));
     }
@@ -521,8 +560,12 @@ pub async fn read_skill_meta(input: SkillPathInput) -> Result<SkillMeta, SkillEr
 }
 
 #[tauri::command]
-pub async fn read_skill_file(input: SkillPathOnlyInput) -> Result<String, SkillError> {
+pub async fn read_skill_file(
+    app: AppHandle,
+    input: SkillPathOnlyInput,
+) -> Result<String, SkillError> {
     let skill_path = PathBuf::from(&input.path);
+    ensure_skill_path(&app, &skill_path)?;
     if !skill_path.is_dir() {
         return Err(SkillError::NotFound(input.path));
     }
@@ -535,8 +578,12 @@ pub async fn read_skill_file(input: SkillPathOnlyInput) -> Result<String, SkillE
 }
 
 #[tauri::command]
-pub async fn update_skill_content(input: UpdateSkillContentInput) -> Result<(), SkillError> {
+pub async fn update_skill_content(
+    app: AppHandle,
+    input: UpdateSkillContentInput,
+) -> Result<(), SkillError> {
     let skill_path = PathBuf::from(&input.path);
+    ensure_skill_path(&app, &skill_path)?;
     if !skill_path.is_dir() {
         return Err(SkillError::NotFound(input.path));
     }
@@ -551,8 +598,13 @@ pub async fn update_skill_content(input: UpdateSkillContentInput) -> Result<(), 
 }
 
 #[tauri::command]
-pub async fn create_skill(input: CreateSkillInput) -> Result<SkillInfo, SkillError> {
-    let root = ensure_dir(&resolve_root_path(&input.root_path)?)?;
+pub async fn create_skill(
+    app: AppHandle,
+    input: CreateSkillInput,
+) -> Result<SkillInfo, SkillError> {
+    let requested = resolve_root_path(&input.root_path)?;
+    ensure_skill_root(&app, &requested)?;
+    let root = ensure_dir(&requested)?;
     let validated = validate_skill_name(&input.name)?;
     let skill_path = root.join(&validated);
     if skill_path.exists() {
@@ -576,11 +628,15 @@ pub async fn create_skill(input: CreateSkillInput) -> Result<SkillInfo, SkillErr
 }
 
 #[tauri::command]
-pub async fn update_skill(input: UpdateSkillInput) -> Result<SkillInfo, SkillError> {
+pub async fn update_skill(
+    app: AppHandle,
+    input: UpdateSkillInput,
+) -> Result<SkillInfo, SkillError> {
     let root_canon = canonicalize_safe(Path::new(&input.path))
         .ok()
         .and_then(|p| p.parent().map(|p| p.to_path_buf()))
         .ok_or_else(|| SkillError::InvalidPath(input.path.clone()))?;
+    ensure_skill_root(&app, &root_canon)?;
     let skill_path = PathBuf::from(&input.path);
     if !skill_path.is_dir() {
         return Err(SkillError::NotFound(input.path.clone()));
@@ -617,6 +673,7 @@ pub async fn update_skill(input: UpdateSkillInput) -> Result<SkillInfo, SkillErr
 #[tauri::command]
 pub async fn delete_skill(app: AppHandle, input: SkillPathInput) -> Result<(), SkillError> {
     let root = resolve_root_path(&input.root_path)?;
+    ensure_skill_root(&app, &root)?;
     let validated = validate_skill_name(&input.name)?;
     let skill_path = root.join(&validated);
     if !skill_path.is_dir() {

@@ -32,7 +32,12 @@ provider unchanged.
 flags only when the official page states them. Cost is USD per million tokens.
 - request.known is true only when an official request example matches a protocol in native. \
 Otherwise known is false and native is the provider protocol. Do not copy request from a sibling \
-model. Do not invent reasoning, sampling, tiers, or tokenField.
+model.
+- Fill request.reasoning, request.sampling, request.tiers and request.tokenField when the official \
+docs state them: reasoning.kind with its modes or levels and its defaults, sampling.kind with its \
+value or its range, tiers as the service tier names, tokenField as maxTokens or \
+maxCompletionTokens. The effort levels of a model are request.reasoning.levels, with kind effort, \
+gemini-level or claude. Never invent a value the docs do not state.
 - Add an alias when the official id renamed and the old id must still match. Never delete an id. \
 A saved provider model may still use it.
 - Change nothing that the official page does not state.

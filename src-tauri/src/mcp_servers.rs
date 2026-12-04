@@ -327,11 +327,7 @@ async fn save_secret_blobs(
     }
     let json = serde_json::to_string_pretty(blobs)
         .map_err(|error| McpServerError::Parse(error.to_string()))?;
-    tokio::fs::write(path, json)
-        .await
-        .map_err(|error| McpServerError::Io(error.to_string()))?;
-    crate::paths::set_user_private(path);
-    Ok(())
+    crate::paths::write_atomic(path, &json, true).map_err(McpServerError::Io)
 }
 
 async fn write_server(dir: &Path, server: &McpServer) -> Result<(), McpServerError> {

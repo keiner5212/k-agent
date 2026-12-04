@@ -4,8 +4,7 @@
     "off": "Desactivado"
   },
   "app": {
-    "name": "k-agent",
-    "shortcut_hint": "Pulsa {{shortcut}} para abrir ajustes"
+    "name": "k-agent"
   },
   "appGeneration": {
     "noModel": "Elige un modelo de generacion en Ajustes."
@@ -18,10 +17,6 @@
   },
   "links": {
     "openInBrowserHint": "Ctrl + clic para abrir en el navegador"
-  },
-  "empty": {
-    "title": "Todavía no hay nada aquí",
-    "description": "Esta es una aplicación vacía. Construye tu orquestador encima."
   },
   "about": {
     "title": "Acerca de",
@@ -396,8 +391,6 @@
     "add": "Añadir proveedor",
     "close": "Cerrar",
     "empty": "Aún no hay proveedores configurados.",
-    "loading": "Cargando proveedores",
-    "viewModels": "Ver modelos",
     "noModels": "No se han detectado modelos. Prueba a refrescar.",
     "errors": {
       "timeout": "La petición agotó el tiempo de espera tras {{seconds}} segundos.",
@@ -412,8 +405,8 @@
       "http": "Error de red: {{message}}",
       "generic": "{{message}}"
     },
-    "modelsCount": "{{count}} modelo",
-    "modelsCount_plural": "{{count}} modelos",
+    "modelsCount_one": "{{count}} modelo",
+    "modelsCount_other": "{{count}} modelos",
     "table": {
       "name": "Nombre",
       "kind": "Tipo",
@@ -440,12 +433,10 @@
     "actions": {
       "refresh": "Actualizar modelos",
       "refreshList": "Actualizar lista",
-      "refreshModel": "Actualizar este modelo",
       "updateCatalog": "Actualizar el catalogo de modelos",
       "edit": "Editar",
       "delete": "Eliminar",
       "addModel": "Añadir modelo",
-      "addVariant": "Añadir variante",
       "favorite": "Añadir a favoritos",
       "unfavorite": "Quitar de favoritos"
     },
@@ -453,7 +444,6 @@
       "context": "Contexto",
       "output": "Salida",
       "multimodal": "Multimodal",
-      "textOnly": "Solo texto",
       "custom": "Personalizado",
       "edited": "Editado",
       "favorite": "Favorito",
@@ -547,8 +537,8 @@
       "save": "Guardar",
       "add": "Detectar y añadir",
       "detecting": "Detectando modelos",
-      "detected": "Se detectaron {{count}} modelos.",
-      "detected_plural": "Se detectó {{count}} modelo.",
+      "detected_one": "Se detectó {{count}} modelo.",
+      "detected_other": "Se detectaron {{count}} modelos.",
       "success": "Proveedor guardado correctamente.",
       "errors": {
         "required": "Nombre y URL base son obligatorios.",
@@ -661,8 +651,6 @@
     },
     "empty": "Aún no se detectan habilidades en esta carpeta.",
     "emptyTab": "Inicia la app con una ruta de workspace para ver habilidades locales.",
-    "count": "{{count}} habilidad",
-    "count_plural": "{{count}} habilidades",
     "table": {
       "name": "Nombre",
       "description": "Descripción",
@@ -695,7 +683,6 @@
     "editor": {
       "title": "Editar SKILL.md",
       "loading": "Cargando habilidad",
-      "cancel": "Cancelar",
       "revert": "Revertir",
       "save": "Guardar",
       "saving": "Guardando",
@@ -761,8 +748,6 @@
       "description": "Descripción",
       "descriptionPlaceholder": "Se muestra en el selector de agentes.",
       "descriptionHint": "Solo para la UI. No se envía al modelo.",
-      "personality": "Personalidad",
-      "personalityHint": "Prompt de sesión que se envía al modelo. Se guarda en persona.md. Máximo {{max}} líneas.",
       "personalityCount": "{{count}} / {{max}}",
       "skills": "Habilidades",
       "skillsCount": "{{count}} / {{max}}",
@@ -919,9 +904,7 @@
     "modelSelector": {
       "label": "Modelo",
       "empty": "Elige un modelo",
-      "noFavorites": "Marca un modelo como favorito en Proveedores para usarlo aquí.",
-      "context": "{{count}} contexto",
-      "context_plural": "{{count}} contexto"
+      "noFavorites": "Marca un modelo como favorito en Proveedores para usarlo aquí."
     },
     "thread": {
       "emptyTitle": "Inicia una conversación",
@@ -1088,7 +1071,6 @@
       "placeholderShell": "ejecuta un comando shell...",
       "send": "Enviar",
       "run": "Ejecutar",
-      "running": "Ejecutando...",
       "attach": "Adjuntar",
       "attachDisabled": "Este modelo no acepta archivos.",
       "improve": "Mejorar prompt",
@@ -1110,14 +1092,12 @@
       "disabledHintShell": "Escribe un comando para ejecutar.",
       "queue": "Encolar",
       "mode": {
-        "prompt": "Prompt",
         "shell": "Shell",
         "hint": "Shift+! cambia de modo cuando el input esta vacio"
       }
     },
     "preview": {
       "title": "Adjunto",
-      "open": "Ver adjunto",
       "play": "Reproducir",
       "pause": "Pausar",
       "mute": "Silenciar",
@@ -1174,6 +1154,7 @@
     },
     "question": {
       "title": "Necesito tu respuesta",
+      "cancel": "Cancelar",
       "freeTextLabel": "¿Algo más?",
       "freeTextPlaceholder": "Escribe una respuesta libre (opcional).",
       "next": "Siguiente",
@@ -1217,9 +1198,6 @@
       "custom": {
         "description": "Comando de prompt propio"
       }
-    },
-    "effort": {
-      "label": "Esfuerzo"
     },
     "request": {
       "open": "Opciones de la peticion",
@@ -1308,7 +1286,6 @@
       "todoTitle": "Tareas",
       "bashTitle": "Shell",
       "backgroundTitle": "Segundo plano",
-      "backgroundLogs": "Registros",
       "backgroundStop": "Detener",
       "backgroundEmpty": "Aun no hay salida.",
       "grepTitle": "Busqueda",
@@ -1332,7 +1309,6 @@
     },
     "todos": {
       "title": "Tareas",
-      "empty": "Aun no hay tareas.",
       "status": {
         "pending": "Pendiente",
         "in_progress": "En curso",
@@ -1353,13 +1329,11 @@
     "untitled": "Chat nuevo",
     "noPreview": "Sin mensajes aún",
     "toggle": "Mostrar u ocultar barra de sesiones",
-    "delete": "Eliminar sesión",
-    "active": "Activa"
+    "delete": "Eliminar sesión"
   },
   "workspace": {
     "unset": "El workspace no está disponible.",
-    "pickFolder": "Elige la carpeta de workspace",
-    "change": "Clic para cambiar de workspace"
+    "pickFolder": "Elige la carpeta de workspace"
   },
   "notifications": {
     "responseFinished": {

@@ -1,12 +1,5 @@
-import { marked } from "marked";
 import DOMPurify from "dompurify";
 import { isExternalHref } from "@/lib/external-links";
-
-marked.use({
-  gfm: true,
-  breaks: true,
-  async: false,
-});
 
 const LINK_TAG_RE = /<a\b([^>]*)>/gi;
 const HREF_RE = /href\s*=\s*("([^"]*)"|'([^']*)')/i;
@@ -63,11 +56,4 @@ export const finishMarkdown = (parsedHtml: string, linkTitleHint?: string): stri
       ? sanitized
       : addTitleToExternalLinks(sanitized, linkTitleHint);
   return wrapTables(linked);
-};
-
-export const renderMarkdown = (source: string, linkTitleHint?: string): string => {
-  if (source.length === 0) return "";
-  const raw = marked.parse(source, { async: false });
-  const html = typeof raw === "string" ? raw : "";
-  return finishMarkdown(html, linkTitleHint);
 };

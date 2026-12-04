@@ -510,39 +510,22 @@ struct OpenAiModelsResponse {
 }
 
 #[derive(Deserialize)]
-#[allow(dead_code)]
 struct OpenAiModel {
     id: String,
-    #[serde(default)]
-    context_window: Option<u64>,
-    #[serde(default)]
-    max_tokens: Option<u64>,
-    #[serde(default)]
-    display_name: Option<String>,
-    #[serde(default)]
-    family: Option<String>,
-    #[serde(default)]
-    multimodal: bool,
 }
 
 #[derive(Deserialize)]
-#[allow(dead_code)]
 struct OpenAiSingleModelResponse {
     id: String,
     #[serde(default)]
-    #[allow(dead_code)]
     context_window: Option<u64>,
     #[serde(default)]
-    #[allow(dead_code)]
     max_tokens: Option<u64>,
     #[serde(default)]
-    #[allow(dead_code)]
     display_name: Option<String>,
     #[serde(default)]
-    #[allow(dead_code)]
     family: Option<String>,
     #[serde(default)]
-    #[allow(dead_code)]
     multimodal: bool,
 }
 
@@ -552,7 +535,6 @@ struct AnthropicModelsResponse {
 }
 
 #[derive(Deserialize)]
-#[allow(dead_code)]
 struct AnthropicModel {
     id: String,
     #[serde(default)]
@@ -604,10 +586,7 @@ async fn save(path: &Path, providers: &[Provider]) -> Result<(), ProviderError> 
     }
     let json =
         serde_json::to_string_pretty(providers).map_err(|e| ProviderError::Parse(e.to_string()))?;
-    tokio::fs::write(path, json)
-        .await
-        .map_err(|e| ProviderError::Io(e.to_string()))?;
-    Ok(())
+    crate::paths::write_atomic(path, &json, false).map_err(ProviderError::Io)
 }
 
 async fn load_keys(path: &Path) -> Result<HashMap<String, String>, ProviderError> {
@@ -627,11 +606,7 @@ async fn save_keys(path: &Path, keys: &HashMap<String, String>) -> Result<(), Pr
     }
     let json =
         serde_json::to_string_pretty(keys).map_err(|e| ProviderError::Parse(e.to_string()))?;
-    tokio::fs::write(path, json)
-        .await
-        .map_err(|e| ProviderError::Io(e.to_string()))?;
-    crate::paths::set_user_private(path);
-    Ok(())
+    crate::paths::write_atomic(path, &json, true).map_err(ProviderError::Io)
 }
 
 fn secrets_dir(app: &AppHandle) -> Result<PathBuf, ProviderError> {

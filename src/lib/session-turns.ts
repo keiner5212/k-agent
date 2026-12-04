@@ -318,31 +318,7 @@ export const splitForSummary = (
 
 const SURVIVING_TOOL_NAMES = new Set(["task", "skill"]);
 
-export const toolOutputSurvives = (name: string): boolean => SURVIVING_TOOL_NAMES.has(name);
-
-export const stripOrdinaryToolOutputs = (message: ChatMessage): ChatMessage => {
-  const rounds = message.toolRounds;
-  if (!rounds || rounds.length === 0) return message;
-  let changed = false;
-  const toolRounds = rounds.map((round) => {
-    let roundChanged = false;
-    const calls = round.calls.map((call) => {
-      if (toolOutputSurvives(call.name)) return call;
-      const hasBody = Boolean(call.output) && call.output !== "[omitted]";
-      const hasImage = Boolean(call.display?.imageData);
-      if (!hasBody && !hasImage) return call;
-      roundChanged = true;
-      const display = call.display?.imageData
-        ? { ...call.display, imageData: undefined }
-        : call.display;
-      return { ...call, output: call.output ? "[omitted]" : call.output, display };
-    });
-    if (!roundChanged) return round;
-    changed = true;
-    return { ...round, calls };
-  });
-  return changed ? { ...message, toolRounds } : message;
-};
+const toolOutputSurvives = (name: string): boolean => SURVIVING_TOOL_NAMES.has(name);
 
 export const MODEL_SUMMARY_ID = "model-summary";
 
@@ -451,10 +427,10 @@ export const survivingToolBlocks = (messages: readonly ChatMessage[]): string =>
 
 const keptBlockPattern = (): RegExp => /<kept name="[^"]*">\n[\s\S]*?\n<\/kept>/g;
 
-export const keptBlocksFromText = (text: string): string =>
+const keptBlocksFromText = (text: string): string =>
   text.match(keptBlockPattern())?.join("\n\n") ?? "";
 
-export const withoutKeptBlocks = (text: string): string =>
+const withoutKeptBlocks = (text: string): string =>
   text
     .replace(keptBlockPattern(), "")
     .replace(/\n{3,}/g, "\n\n")

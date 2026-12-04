@@ -1,7 +1,5 @@
 import { slashCommandByName, withPromptCommands } from "@/lib/slash-commands";
 import { useSettingsStore } from "@/lib/settings";
-import { findSkillByName, flattenSkills } from "@/lib/skill-mentions";
-import { useSkillsStore } from "@/lib/skills";
 import type { ChatTurn } from "@/types/chat";
 
 const slashTokenRe = (): RegExp => /\/([a-zA-Z][\w-]*)\s+\([^)]+\)/g;
@@ -49,46 +47,3 @@ export const expandPromptCommandsInTurns = (turns: readonly ChatTurn[]): ChatTur
     const content = expandPromptCommands(turn.content);
     return content === turn.content ? turn : { ...turn, content };
   });
-
-export const expandComposerText = async (
-  text: string,
-): Promise<{ text: string; error?: string }> => {
-  let expanded = expandPromptCommands(text);
-  const skills = flattenSkills(useSkillsStore.getState().contexts);
-  const readFile = useSkillsStore.getState().readFile;
-  const skillContents = new Map<string, string>();
-  const tokenRe = slashTokenRe();
-
-  let searchFrom = 0;
-  while (true) {
-    tokenRe.lastIndex = searchFrom;
-    const match = tokenRe.exec(expanded);
-    if (!match) break;
-    const index = match.index;
-    const name = match[1] ?? "";
-    const tokenLength = match[0]?.length ?? 0;
-    const command = slashCommandByName(
-      name,
-      withPromptCommands(useSettingsStore.getState().promptCommands),
-    );
-    if (command) {
-      searchFrom = index + tokenLength;
-      continue;
-    }
-    const skill = findSkillByName(skills, name);
-    if (!skill) {
-      searchFrom = index + tokenLength;
-      continue;
-    }
-    if (!skillContents.has(skill.name)) {
-      const result = await readFile(skill.path);
-      if (result.error) return { text, error: result.error };
-      skillContents.set(skill.name, result.content ?? "");
-    }
-    const content = skillContents.get(skill.name) ?? "";
-    expanded = `${expanded.slice(0, index)}${content}${expanded.slice(index + tokenLength)}`;
-    searchFrom = index + content.length;
-  }
-
-  return { text: expanded };
-};

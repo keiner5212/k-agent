@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -346,7 +346,13 @@ pub async fn read_user_catalog(app: &AppHandle) -> Vec<CatalogEntry> {
     let Ok(raw) = tokio::fs::read_to_string(&path).await else {
         return Vec::new();
     };
-    serde_json::from_str(&raw).unwrap_or_default()
+    let entries: Vec<CatalogEntry> = serde_json::from_str(&raw).unwrap_or_default();
+    if let Ok(mut catalog) = user_catalog().lock() {
+        let mut next = Catalog::default();
+        next.extend(entries.iter().cloned());
+        *catalog = next;
+    }
+    entries
 }
 
 /// Merge the fields of a patch into an entry. The patch wins, an alias is never dropped.
@@ -370,9 +376,29 @@ pub fn merge_entry(
             );
             continue;
         }
+        if key == "request" {
+            map.insert(
+                "request".to_string(),
+                merged_request(map.get("request"), value),
+            );
+            continue;
+        }
         map.insert(key.clone(), value.clone());
     }
     serde_json::from_value(Value::Object(map)).map_err(|error| error.to_string())
+}
+
+/// A request patch keeps the contract fields of the base it does not mention.
+fn merged_request(base: Option<&Value>, incoming: &Value) -> Value {
+    let (Some(base), Some(incoming)) = (base.and_then(Value::as_object), incoming.as_object())
+    else {
+        return incoming.clone();
+    };
+    let mut merged = base.clone();
+    for (key, value) in incoming {
+        merged.insert(key.clone(), value.clone());
+    }
+    Value::Object(merged)
 }
 
 fn merged_aliases(base: &[String], incoming: &Value) -> Vec<Value> {
@@ -451,6 +477,21 @@ pub fn bundled_lookup(model_id: &str) -> Option<&'static CatalogEntry> {
             catalog
         })
         .lookup(model_id)
+}
+
+fn user_catalog() -> &'static Mutex<Catalog> {
+    static CACHE: OnceLock<Mutex<Catalog>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(Catalog::default()))
+}
+
+/// The wire contract of a model. The user catalog wins over the bundled one.
+pub fn request_spec(model_id: &str) -> Option<ModelRequestSpec> {
+    let from_user = user_catalog().lock().ok().and_then(|catalog| {
+        catalog
+            .lookup(model_id)
+            .and_then(|entry| entry.request.clone())
+    });
+    from_user.or_else(|| bundled_lookup(model_id).and_then(|entry| entry.request.clone()))
 }
 
 fn cache_path(app: &AppHandle) -> Option<PathBuf> {

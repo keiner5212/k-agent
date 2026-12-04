@@ -7,11 +7,12 @@ Merge model facts into the catalog of one provider. The model sends the entries 
 - Merge entries into the user catalog of the provider, `catalog.json` in the k-agent config dir, by `id`. An entry that exists is updated, an entry that does not exist is inserted.
 - Accept only ids that are models of the provider the run was scoped to. The tool refuses any other id.
 - Update `contextWindow`, `maxOutputTokens`, `knowledge`, `input`, `output`, `reasoning`, `toolCall`, `structuredOutput`, `attachment`, `attachmentTypes`, `multimodal`, `effortLevels`, `cost`, `request`, `displayName`, and `family`.
-- Merge a patch onto the entry the catalog holds for the model, so a changed field keeps the fields the patch does not mention.
+- Merge a patch onto the entry the catalog holds for the model, so a changed field keeps the fields the patch does not mention. A `request` patch merges field by field, so a contract field the patch does not mention stays.
 - Keep the id of the provider. A model that the catalog knows under another id keeps that id as an alias.
 - Add aliases to the existing aliases. An alias is never removed.
 - Delete nothing. An id stays in the catalog even when the provider renamed the model.
 - Require a `request` object with `known` and `native` for a model that the catalog does not know yet.
+- Take the whole wire contract in `request`: `reasoning` with its modes or levels, `sampling`, `tokenField`, `tiers`, and the flags. The app reads it for the effort levels of the model.
 - Write the file whole, with a temporary file and a rename.
 - Run only inside a catalog update. The tool refuses to run without a registered provider scope.
 - Return TOON with `status`, `provider`, `added`, `updated`, and `note`.
@@ -34,6 +35,25 @@ Merge model facts into the catalog of one provider. The model sends the entries 
 | `models[].cost`    | object | no       | -       | USD per million tokens: `input`, `output`, `cacheRead`, `cacheWrite`. |
 | `models[].request` | object | no       | -       | Wire contract. `known` and `native` are required for a new model.     |
 | `models[].aliases` | array  | no       | -       | Extra ids that must keep matching the entry.                          |
+
+### `models[].request` shape
+
+| Name                   | Type    | Required | Default | Notes                                                       |
+| ---------------------- | ------- | -------- | ------- | ----------------------------------------------------------- |
+| `known`                | boolean | no       | `false` | An official request example matches a protocol in `native`. |
+| `native`               | array   | no       | -       | Provider protocols. Required for a new model.               |
+| `reasoning`            | object  | no       | -       | `kind` plus the fields of that kind.                        |
+| `sampling`             | object  | no       | -       | `kind` plus the fields of that kind.                        |
+| `tokenField`           | string  | no       | -       | `maxTokens` or `maxCompletionTokens`.                       |
+| `tiers`                | array   | no       | -       | Service tiers the model accepts.                            |
+| `tierMayReject`        | boolean | no       | `false` | The provider can reject a tier.                             |
+| `reasoningSplitOpenai` | boolean | no       | `false` | The reasoning comes in a split field.                       |
+| `opus5DisableLimit`    | boolean | no       | `false` | The model rejects the output token limit.                   |
+| `geminiTopP`           | boolean | no       | `false` | The model takes `topP` on the wire.                         |
+
+`reasoning` fields by `kind`: `thinking` and `gemini-budget` take `modes`, `defaultMode`, `lockedOn`; `effort` and `gemini-level` take `levels`, `defaultLevel`; `anthropic-extended` takes `defaultOn`, `interleaved`; `claude` takes `thinkingModes`, `defaultThinking`, `lockedOn`, `levels`, `defaultLevel`; `unsupported` and `unknown` take none.
+
+`sampling` fields by `kind`: `fixed` takes `value`; `range` takes `min`, `max`, `defaultValue`.
 
 ## Response
 

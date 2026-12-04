@@ -13,7 +13,7 @@ Write one Mermaid diagram from a written brief and return the source.
 - A parse error is sent back to that model. It retries up to 3 times.
 - A source that still fails is not returned. The error is `diagram did not parse:`.
 - Without `node`, or without the checker file, a draft that passes the text rules is returned with `checked: false`.
-- Rebuild the checker with `pnpm bundle:mermaid-check` after a Mermaid upgrade.
+- The checker is prebuilt. A Mermaid upgrade needs a new bundle; the repo has no rebuild script.
 - Output is capped at 4096 tokens.
 - The brief is capped at 8000 characters.
 - The checker process is killed after 20 seconds.

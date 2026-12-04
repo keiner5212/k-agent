@@ -126,6 +126,9 @@ pub fn restore_at(
     }
     if restore_hash == ABSENT {
         if absolute.exists() {
+            if !has_side(session_dir, checkpoint_id, &path) {
+                return Err("checkpoint file not found".into());
+            }
             fs::remove_file(absolute).map_err(|error| error.to_string())?;
         }
         return Ok(());
@@ -201,6 +204,13 @@ fn normalize_path(rel: &str) -> String {
 
 fn path_key(path: &str) -> String {
     hash_bytes(path.as_bytes())
+}
+
+/// The checkpoint must hold a side for this path before the restore may delete it.
+fn has_side(session_dir: &Path, checkpoint_id: &str, path: &str) -> bool {
+    let base = session_dir.join("checkpoints").join(checkpoint_id);
+    let key = path_key(path);
+    base.join(format!("{key}.before")).exists() || base.join(format!("{key}.after")).exists()
 }
 
 fn hash_bytes(bytes: &[u8]) -> String {

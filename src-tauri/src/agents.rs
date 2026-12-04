@@ -733,9 +733,8 @@ pub async fn read_agent_meta(
 }
 
 fn ensure_global_agents_root(root: &Path, home: &Path) -> Result<(), AgentError> {
-    if canonicalize_safe(&global_agents_root(home))
-        .ok()
-        .is_some_and(|global| canonicalize_safe(root).ok() == Some(global))
+    if pathutil::canonical_or_normalize(root)
+        == pathutil::canonical_or_normalize(&global_agents_root(home))
     {
         return Ok(());
     }
@@ -755,8 +754,9 @@ pub async fn create_agent(
         .home_dir()
         .map_err(|error| AgentError::Io(error.to_string()))?;
     let live = live_skill_ids(&home)?;
-    let root = ensure_dir(&resolve_root_path(&input.root_path)?)?;
-    ensure_global_agents_root(&root, &home)?;
+    let requested = resolve_root_path(&input.root_path)?;
+    ensure_global_agents_root(&requested, &home)?;
+    let root = ensure_dir(&requested)?;
     let validated = validate_agent_name(&input.name)?;
     let agent_path = root.join(&validated);
     let resumable = agent_path.is_dir() && !has_agent_manifest(&agent_path);
@@ -863,8 +863,13 @@ pub async fn update_agent(
 }
 
 #[tauri::command]
-pub async fn delete_agent(input: AgentPathInput) -> Result<(), AgentError> {
+pub async fn delete_agent(app: AppHandle, input: AgentPathInput) -> Result<(), AgentError> {
+    let home = app
+        .path()
+        .home_dir()
+        .map_err(|error| AgentError::Io(error.to_string()))?;
     let root = resolve_root_path(&input.root_path)?;
+    ensure_global_agents_root(&root, &home)?;
     let validated = validate_agent_name(&input.name)?;
     let agent_path = root.join(&validated);
     if !agent_path.is_dir() {
