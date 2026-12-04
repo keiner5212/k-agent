@@ -12,3 +12,4 @@
 - The catalog agent prompt (src-tauri/src/catalog_agent.rs) follows the prompt enhancer style: a role line, then tagged sections. The chat prompts keep the per model shape from `shape_for`.
 - The line counts and the file diffs run in Rust (src-tauri/src/diff.rs, the `similar` crate). The TypeScript diff and its LCS are gone.
 - The `sleep` tool waits up to 900 seconds and ends early when the turn is cancelled.
+- The shipped mermaid checker cannot be rebuilt: `scripts/mermaid-check.mjs` is gone and the npm script runs the esbuild native binary through node. `src-tauri/resources/mermaid-check.cjs` still carries mermaid 12.0.0 and dompurify 3.4.14.

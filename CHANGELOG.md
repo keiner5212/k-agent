@@ -17,6 +17,7 @@ had to live with it.
 - A language server no longer overlaps another one. A file name wins over an extension, so `docker-compose.yml` goes to the compose server and `playbook.yml` to the ansible one.
 - The background tool row no longer repeats "Stops when this turn ends." Only the description of the command stays.
 - The Terraform language server installs the current release.
+- The dependency audit passes again. `dompurify` below 3.5.0 could put a template expression back together when the sanitized text was parsed again, and it reached the chat through the markdown sanitizer and through mermaid. `minimatch` below 11.0.8 could be drowned by a crafted pattern, and it reached the build through eslint.
 
 ### Added
 
