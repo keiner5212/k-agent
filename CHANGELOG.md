@@ -8,6 +8,45 @@ section. The release draft uses that section as its body.
 The entries say what changed and why it mattered, in the words of the person who
 had to live with it.
 
+## [0.3.2] - 2026-12-04
+
+### Fixed
+
+- The catalog update fills the request options of a model. The tool could only write `known` and `native`, so the effort levels a provider documents never reached the model form or the request dialog.
+- The catalog update cannot lose its progress dialog. Closing it left a run nobody could watch, and the next attempt answered that one was already running.
+- The tool log of the catalog update follows the output.
+- A catalog run that is dropped no longer blocks every later run with "A catalog update is already running."
+- An edit or a patch outside the workspace applies after the user accepts it. The approval was only probed, and the real edit always failed.
+- Deleting an agent or a skill only removes a folder the app handed out. The command trusted the path the window sent.
+- A rollback can only delete a file the checkpoint of that turn holds.
+- The language server command of the window only sends the read-only methods, so it cannot ask a server to format a file or run a server command.
+- The secret files are created private and written whole or not at all. A crash in the middle of a save used to leave a truncated key file.
+- The Spanish plurals show the right form. "3 modelo" and "Se detectaron 1 modelos" are gone.
+- The cancel button of a question says "Cancel". It said "Off".
+- The context meter no longer rebuilds the system prompt and every tool schema ten times a second while a reply streams.
+- A long file in the read dialog lays out once, not once per line.
+- The workspace file search no longer walks the disk on the main thread.
+- Saving the chats writes only the chats that changed, and a failed save makes the next one write everything. Every save used to rewrite every chat and read them all back.
+- An MCP server starts once per server instead of once per tool call. A failed or timed out call restarts it.
+- The session list only re-renders the row whose preview changed.
+- Body text scales with the text size setting. It scaled with its square, so at 140% the chat text was half again as large as the rest.
+- The Settings search filters the agents and skills tables, like the other panels.
+- The Spanish strings carry their accents.
+
+### Added
+
+- The catalog update writes the whole request contract of a model: reasoning modes and effort levels, sampling, token field and service tiers. A partial contract keeps the fields it does not mention.
+- The model form and the request dialog read that contract from the user catalog, so the effort levels of a model the app did not know show up.
+- The Settings search highlights the matches in the agents and skills tables.
+- The tab strips of the question dialog, the agents and the skills answer to the arrow keys.
+- The dialog, the dropdown and the tables carry what a screen reader needs: the active option, the column of a cell and the panel of a tab.
+
+### Changed
+
+- The colors of the context categories and of the shell mode, and the 2px spacing, are tokens in `tokens.css`. The look is the same.
+- The build drops the unused `esbuild` and `happy-dom` and the dead frontend code behind them. The install is smaller.
+- `es.json` may use accented letters. The rule asks for ASCII punctuation.
+
 ## [0.3.1] - 2026-12-04
 
 ### Fixed

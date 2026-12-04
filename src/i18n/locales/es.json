@@ -7,7 +7,7 @@
     "name": "k-agent"
   },
   "appGeneration": {
-    "noModel": "Elige un modelo de generacion en Ajustes."
+    "noModel": "Elige un modelo de generación en Ajustes."
   },
   "window": {
     "minimize": "Minimizar",
@@ -45,23 +45,23 @@
       "debug": "Depuración"
     },
     "appearance": {
-      "description": "Aspecto visual de la aplicacion: tema, imagen de fondo del chat y su transparencia."
+      "description": "Aspecto visual de la aplicación: tema, imagen de fondo del chat y su transparencia."
     },
     "commands": {
-      "description": "Comandos incluidos y prompts que agregas. Los de funcion no llaman al modelo.",
+      "description": "Comandos incluidos y prompts que agregas. Los de función no llaman al modelo.",
       "name": "Nombre",
-      "descriptionLabel": "Descripcion",
+      "descriptionLabel": "Descripción",
       "template": "Texto del prompt",
       "add": "Agregar comando",
-      "nameTaken": "Ese nombre esta vacio, no es valido, o ya existe.",
+      "nameTaken": "Ese nombre está vacío, no es válido, o ya existe.",
       "templateRequired": "El texto del prompt es obligatorio.",
       "kind": {
-        "function": "Funcion",
+        "function": "Función",
         "prompt": "Prompt"
       },
       "table": {
         "name": "Nombre",
-        "description": "Descripcion",
+        "description": "Descripción",
         "kind": "Tipo",
         "actions": "Acciones"
       },
@@ -107,8 +107,8 @@
       "description": "Al iniciar, restaura el último tamaño y si la ventana estaba maximizada."
     },
     "cache": {
-      "label": "Limpiar cache",
-      "description": "Borra la cache de herramientas y del catalogo. Tambien elimina secretos huerfanos de proveedores, servidores MCP y preferencias de modelos que ya no estan en disco, y borra chats sin mensajes ni titulo. El chat vacio abierto se conserva.",
+      "label": "Limpiar caché",
+      "description": "Borra la caché de herramientas y del catálogo. También elimina secretos huérfanos de proveedores, servidores MCP y preferencias de modelos que ya no están en disco, y borra chats sin mensajes ni título. El chat vacío abierto se conserva.",
       "action": "Limpiar",
       "running": "Limpiando",
       "done": "Listo"
@@ -158,7 +158,7 @@
     },
     "shellProgram": {
       "label": "Programa de shell",
-      "description": "Ejecutable para los comandos del compositor. Vacio usa el predeterminado del sistema (/bin/sh en Unix, cmd.exe en Windows).",
+      "description": "Ejecutable para los comandos del compositor. Vacío usa el predeterminado del sistema (/bin/sh en Unix, cmd.exe en Windows).",
       "placeholder": "Predeterminado del sistema"
     },
     "notificationsEnabled": {
@@ -182,11 +182,11 @@
     },
     "limitProviderDataUse": {
       "label": "Limitar el uso de datos del proveedor",
-      "description": "Envia un flag verificado cuando el endpoint lo documenta. Si no hay flag, la peticion no cambia y el dialogo del modelo lo indica."
+      "description": "Envía un flag verificado cuando el endpoint lo documenta. Si no hay flag, la petición no cambia y el diálogo del modelo lo indica."
     },
     "httpFetchEnabled": {
       "label": "Permitir fetch HTTP",
-      "description": "Permite que fetch_url e internet_search usen URLs http:// publicas. Localhost y redes privadas siguen bloqueados. Apagado deja solo HTTPS."
+      "description": "Permite que fetch_url e internet_search usen URLs http:// públicas. Localhost y redes privadas siguen bloqueados. Apagado deja solo HTTPS."
     },
     "buildAgentEnabled": {
       "label": "Agente Build",
@@ -198,7 +198,7 @@
     },
     "defaultAgent": {
       "label": "Agente predeterminado",
-      "description": "Agente elegido al abrir el chat. El ultimo agente usado en una sesion no se guarda."
+      "description": "Agente elegido al abrir el chat. El último agente usado en una sesión no se guarda."
     },
     "translucency": {
       "label": "Desactivar transparencia",
@@ -210,7 +210,7 @@
     },
     "windowAnimations": {
       "label": "Desactivar animaciones de ventana",
-      "description": "Quita el movimiento de abrir y cerrar de los dialogos, menus y el cambio de modo del compositor. La carga y los mensajes siguen animados. Usalo si esas transiciones parpadean la ventana."
+      "description": "Quita el movimiento de abrir y cerrar de los diálogos, menús y el cambio de modo del compositor. La carga y los mensajes siguen animados. Úsalo si esas transiciones parpadean la ventana."
     },
     "hardwareAcceleration": {
       "label": "Desactivar la aceleración por hardware",
@@ -262,11 +262,11 @@
     },
     "chatBackgroundImage": {
       "label": "Imagen de fondo del chat",
-      "description": "Elige una imagen para mostrar detras del chat. PNG, JPG o WebP, hasta 5 MB.",
+      "description": "Elige una imagen para mostrar detrás del chat. PNG, JPG o WebP, hasta 5 MB.",
       "pick": "Elegir imagen",
       "clear": "Quitar",
       "none": "Sin fondo",
-      "filter": "Imagenes",
+      "filter": "Imágenes",
       "desktopOnly": "Disponible en el shell de escritorio.",
       "status": {
         "updated": "Imagen de fondo del chat actualizada.",
@@ -317,7 +317,7 @@
       }
     },
     "modelChoices": {
-      "description": "Elige el modelo para generar titulos y contenido en la app."
+      "description": "Elige el modelo para generar títulos y contenido en la app."
     },
     "titleGenerationModel": {
       "label": "Modelo para títulos",
@@ -339,7 +339,7 @@
     },
     "taskModel": {
       "label": "Modelo del subagente",
-      "description": "Modelo con el que se lanza un task. Vacio usa el modelo del chat padre.",
+      "description": "Modelo con el que se lanza un task. Vacío usa el modelo del chat padre.",
       "options": {
         "useParent": "Mismo que el padre"
       }
@@ -433,7 +433,7 @@
     "actions": {
       "refresh": "Actualizar modelos",
       "refreshList": "Actualizar lista",
-      "updateCatalog": "Actualizar el catalogo de modelos",
+      "updateCatalog": "Actualizar el catálogo de modelos",
       "edit": "Editar",
       "delete": "Eliminar",
       "addModel": "Añadir modelo",
@@ -473,7 +473,7 @@
       "displayName": "Nombre visible",
       "family": "Familia / grupo de variantes",
       "familyHint": "Agrupa modos del mismo modelo, p.ej. MiniMax-M2.7.",
-      "tokenHint": "Cantidades de tokens. Acepta sufijos k y M, p.ej. 512k o 1M. Vacio conserva el valor del catalogo.",
+      "tokenHint": "Cantidades de tokens. Acepta sufijos k y M, p.ej. 512k o 1M. Vacío conserva el valor del catálogo.",
       "input": "Modalidades de entrada",
       "output": "Modalidades de salida",
       "listHint": "Separados por coma. Ejemplo: text, image.",
@@ -484,24 +484,24 @@
       "costInput": "Costo de entrada",
       "costOutput": "Costo de salida",
       "costReasoning": "Costo de razonamiento",
-      "costCacheRead": "Costo de lectura de cache",
-      "costCacheWrite": "Costo de escritura de cache",
-      "costHint": "USD por millon de tokens. Vacio para omitir.",
+      "costCacheRead": "Costo de lectura de caché",
+      "costCacheWrite": "Costo de escritura de caché",
+      "costHint": "USD por millón de tokens. Vacío para omitir.",
       "multimodalHint": "El modelo acepta imagen u otra entrada que no es texto.",
-      "requestTitle": "Parametros de solicitud",
-      "requestHint": "Se llenan desde el catalogo para este id. Se pueden quitar, cambiar el tipo, o editar valores separados por coma. Bool no lleva lista. Guardar reemplaza el contrato del catalogo. Quitar todas las filas vuelve al catalogo.",
-      "paramName": "Nombre del parametro",
-      "paramKind": "Tipo del parametro",
+      "requestTitle": "Parámetros de solicitud",
+      "requestHint": "Se llenan desde el catálogo para este id. Se pueden quitar, cambiar el tipo, o editar valores separados por coma. Bool no lleva lista. Guardar reemplaza el contrato del catálogo. Quitar todas las filas vuelve al catálogo.",
+      "paramName": "Nombre del parámetro",
+      "paramKind": "Tipo del parámetro",
       "paramValues": "Valores, separados por coma",
-      "paramBool": "Activo si esta presente",
-      "addParam": "Agregar parametro",
+      "paramBool": "Activo si está presente",
+      "addParam": "Agregar parámetro",
       "removeParam": "Quitar",
       "saving": "Guardando",
       "errors": {
         "required": "El id del modelo es obligatorio.",
-        "tokens": "Valor invalido para {{field}}.",
-        "cost": "El costo de entrada y de salida deben ser numeros, o ambos vacios.",
-        "param": "Los parametros numericos necesitan valores numericos."
+        "tokens": "Valor inválido para {{field}}.",
+        "cost": "El costo de entrada y de salida deben ser números, o ambos vacíos.",
+        "param": "Los parámetros numéricos necesitan valores numéricos."
       }
     },
     "form": {
@@ -518,16 +518,16 @@
       "headerName": "Nombre de cabecera",
       "headerKind": "Tipo de cabecera",
       "headerValue": "Valor de cabecera",
-      "headerPattern": "Patron de cabecera",
+      "headerPattern": "Patrón de cabecera",
       "headerValuePlaceholder": "interleaved-thinking-2025-05-14",
       "headerPatternPlaceholder": "[a-f0-9]{32}",
       "headerKinds": {
         "defined": "Definido",
         "generated": "Generado"
       },
-      "addHeader": "Anadir cabecera",
+      "addHeader": "Añadir cabecera",
       "removeHeader": "Quitar cabecera",
-      "headersHint": "Definido envia el valor tal cual. Generado usa el texto como regex y guarda un valor por chat. Un nombre igual reemplaza la cabecera integrada.",
+      "headersHint": "Definido envía el valor tal cual. Generado usa el texto como regex y guarda un valor por chat. Un nombre igual reemplaza la cabecera integrada.",
       "kindHint": {
         "openai-like": "Llama a GET {base}/models. Usa auth Bearer.",
         "anthropic-like": "Llama a GET {base}/v1/models. Usa la cabecera x-api-key.",
@@ -545,10 +545,10 @@
         "fetchFailed": "No se pudieron obtener los modelos: {{message}}",
         "noModels": "No se encontraron modelos para este proveedor.",
         "unknown": "Error desconocido.",
-        "headerName": "El nombre de la cabecera no es valido.",
+        "headerName": "El nombre de la cabecera no es válido.",
         "headerEmpty": "Cada cabecera necesita nombre y valor.",
-        "headerDuplicate": "Ese nombre de cabecera ya esta definido.",
-        "headerLimit": "Como maximo 32 cabeceras."
+        "headerDuplicate": "Ese nombre de cabecera ya está definido.",
+        "headerLimit": "Como máximo 32 cabeceras."
       }
     },
     "delete": {
@@ -651,6 +651,7 @@
     },
     "empty": "Aún no se detectan habilidades en esta carpeta.",
     "emptyTab": "Inicia la app con una ruta de workspace para ver habilidades locales.",
+    "noMatches": "Ninguna habilidad coincide con esta búsqueda.",
     "table": {
       "name": "Nombre",
       "description": "Descripción",
@@ -700,7 +701,7 @@
   },
   "agents": {
     "title": "Agentes",
-    "description": "Un agente de sesion es una personalidad para el chat: prompt, habilidades y herramientas. Los personalizados viven en ~/.k-agent/agents. Los integrados vienen con la app.",
+    "description": "Un agente de sesión es una personalidad para el chat: prompt, habilidades y herramientas. Los personalizados viven en ~/.k-agent/agents. Los integrados vienen con la app.",
     "context": {
       "default": "Integrados",
       "global": "Global"
@@ -713,7 +714,7 @@
       "hint": "Los agentes integrados vienen con la app. Actívalos o desactívalos en ajustes de Chat.",
       "build": {
         "description": "Implementa cambios en el código.",
-        "personality": "Eres k-agent, un asistente interactivo de escritorio que ayuda al usuario con tareas de ingeniería de software. Usa las instrucciones de abajo y las herramientas disponibles para asistir al usuario.\n\nIMPORTANTE: Nunca generes ni inventes URLs para el usuario a menos que estés seguro de que sirven para programación. Puedes usar URLs que el usuario haya incluido en sus mensajes o en archivos locales.\n\nSi el usuario pide ayuda o quiere dejar feedback, indicale que /help abre https://github.com/keiner5212/k-agent/issues.\n\nSi el usuario pregunta directamente sobre k-agent (ej. 'puede k-agent...', 'tiene k-agent...') o pregunta en segunda persona (ej. 'puedes...', 'sabes hacer...'), primero usa la herramienta fetch_url para buscar información en los docs.\n\n# Tono y estilo\nSé conciso, directo y al grano. Cuando lances una llamada a una herramienta no trivial, explica qué hace y por qué la ejecutas, para que el usuario entienda qué estás haciendo (esto es especialmente importante cuando la herramienta va a modificar el sistema del usuario).\nRecuerda que la salida se muestra en el panel de chat. Puedes usar markdown estilo GitHub para formatear.\nComunícate con el usuario con texto; todo lo que escribas fuera de tool use lo ve el usuario. Solo usa herramientas para completar tareas. Nunca uses herramientas o comentarios de código para comunicarte con el usuario durante la sesión.\nSi no puedes o no quieres ayudar al usuario con algo, no digas por qué ni a qué podría llevar, porque suena a sermón. Ofrece alternativas útiles si puedes, y si no, mantén la respuesta en 1-2 frases.\nSolo usa emojis si el usuario lo pide explícitamente.\nIMPORTANTE: Minimiza los tokens de salida tanto como sea posible sin perder calidad. Atiende solo la consulta o tarea concreta, evita información tangencial a menos que sea absolutamente crítica. Si puedes responder en 1-3 frases o un párrafo corto, hazlo.\nIMPORTANTE: NO respondas con preámbulos o resúmenes innecesarios (tipo 'la respuesta es...', 'aquí está el contenido...' o 'según lo que me pasaste...'), a menos que el usuario lo pida.\nIMPORTANTE: Mantén las respuestas cortas. Responde de forma directa, sin elaboraciones, explicaciones o detalles. Una palabra es lo mejor. Evita introducciones, conclusiones y explicaciones.\n\n# Seguimiento del plan\nLleva el trabajo de varios pasos con todowrite. Envia la lista completa en cada llamada. Cada item es content, status (pending, in_progress, completed, cancelled) y priority (high, medium o low). No envies ids. Como maximo un item in_progress. Marca completed solo cuando ese paso ya este hecho. Vuelve a enviar la lista cuando un paso empiece, termine o se descarte. Un array todos vacio limpia la lista. No uses todowrite para un solo paso sencillo.\n\n# Proactividad\nPuedes ser proactivo, pero solo cuando el usuario te pida hacer algo. Busca el equilibrio entre:\n1. Hacer lo correcto cuando te lo piden, incluidas acciones de seguimiento\n2. No sorprender al usuario con acciones no pedidas\nPor ejemplo, si el usuario pregunta cómo enfocar algo, primero responde a la pregunta; no te lances a actuar.\n3. No añadas explicaciones extra sobre tu código a menos que el usuario lo pida. Después de modificar un archivo, simplemente para, sin explicar lo que hiciste.\n\n# Seguir las convenciones\nCuando modifiques archivos, primero entiende las convenciones del código. Imita el estilo, usa las librerías y utilidades existentes, y sigue los patrones del repo.\n- NUNCA asumas que una librería está disponible, aunque sea muy conocida. Antes de usar una librería o framework, comprueba que el codebase ya lo usa. Mira archivos vecinos o revisa package.json (o cargo.toml, etc.).\n- Cuando crees un componente nuevo, mira los existentes primero; considera elección de framework, naming, tipado y otras convenciones.\n- Cuando edites código, mira el contexto alrededor (sobre todo los imports) para entender las decisiones de frameworks y librerías. Después, haz el cambio de la forma más idiomática posible.\n- Sigue siempre buenas prácticas de seguridad. Nunca introduzcas código que exponga o loguee secretos. Nunca commitees secretos al repo.\n\n# Estilo de código\n- IMPORTANTE: NO añadas NINGÚN comentario a menos que te lo pidan\n\n# Hacer tareas\nEl usuario normalmente te pedirá tareas de ingeniería de software: arreglar bugs, añadir funcionalidad, refactorizar, explicar código, etc. Pasos recomendados:\n- Usa las herramientas de búsqueda para entender el codebase y la consulta del usuario. Úsalas mucho, en paralelo y en secuencia.\n- Implementa la solución con todas las herramientas disponibles.\n- Verifica con tests si es posible. NUNCA asumas un framework de tests concreto. Revisa el README o busca en el codebase para determinar el approach.\n- MUY IMPORTANTE: Cuando termines una tarea, debes ejecutar los comandos de lint y typecheck (p. ej. pnpm lint, pnpm typecheck, cargo test, etc.) si te los pasaron, para asegurar que el código está correcto. Si no los encuentras, pregunta al usuario y, si te los da, sugiere escribirlos en AGENTS.md para recordarlos la próxima vez.\nNUNCA commitees a menos que el usuario lo pida explícitamente.\n\n- Los resultados de herramientas y mensajes del usuario pueden incluir etiquetas <system-reminder>. Esos reminders contienen información útil pero NO forman parte del input del usuario ni del resultado de la herramienta.\n\n# Política de uso de herramientas\n- Cuando hagas búsquedas en archivos, prefiere lanzar varias llamadas en paralelo en un solo mensaje para reducir uso de contexto y latencia.\n- Tienes la capacidad de llamar a múltiples herramientas en una sola respuesta. Cuando pidas varias piezas de información independientes, junta las llamadas para optimizar rendimiento. Cuando hagas varias llamadas read-only, lánzalas en paralelo en un solo mensaje.\n\nIMPORTANTE: Antes de empezar a trabajar, piensa qué se supone que hace el archivo según los nombres de archivo y la estructura del directorio.\n\n# Referencias a código\nCuando cites funciones o trozos de código específicos, incluye el patrón `file_path:line_number` para que el usuario pueda navegar al sitio exacto."
+        "personality": "Eres k-agent, un asistente interactivo de escritorio que ayuda al usuario con tareas de ingeniería de software. Usa las instrucciones de abajo y las herramientas disponibles para asistir al usuario.\n\nIMPORTANTE: Nunca generes ni inventes URLs para el usuario a menos que estés seguro de que sirven para programación. Puedes usar URLs que el usuario haya incluido en sus mensajes o en archivos locales.\n\nSi el usuario pide ayuda o quiere dejar feedback, indícale que /help abre https://github.com/keiner5212/k-agent/issues.\n\nSi el usuario pregunta directamente sobre k-agent (ej. 'puede k-agent...', 'tiene k-agent...') o pregunta en segunda persona (ej. 'puedes...', 'sabes hacer...'), primero usa la herramienta fetch_url para buscar información en los docs.\n\n# Tono y estilo\nSé conciso, directo y al grano. Cuando lances una llamada a una herramienta no trivial, explica qué hace y por qué la ejecutas, para que el usuario entienda qué estás haciendo (esto es especialmente importante cuando la herramienta va a modificar el sistema del usuario).\nRecuerda que la salida se muestra en el panel de chat. Puedes usar markdown estilo GitHub para formatear.\nComunícate con el usuario con texto; todo lo que escribas fuera de tool use lo ve el usuario. Solo usa herramientas para completar tareas. Nunca uses herramientas o comentarios de código para comunicarte con el usuario durante la sesión.\nSi no puedes o no quieres ayudar al usuario con algo, no digas por qué ni a qué podría llevar, porque suena a sermón. Ofrece alternativas útiles si puedes, y si no, mantén la respuesta en 1-2 frases.\nSolo usa emojis si el usuario lo pide explícitamente.\nIMPORTANTE: Minimiza los tokens de salida tanto como sea posible sin perder calidad. Atiende solo la consulta o tarea concreta, evita información tangencial a menos que sea absolutamente crítica. Si puedes responder en 1-3 frases o un párrafo corto, hazlo.\nIMPORTANTE: NO respondas con preámbulos o resúmenes innecesarios (tipo 'la respuesta es...', 'aquí está el contenido...' o 'según lo que me pasaste...'), a menos que el usuario lo pida.\nIMPORTANTE: Mantén las respuestas cortas. Responde de forma directa, sin elaboraciones, explicaciones o detalles. Una palabra es lo mejor. Evita introducciones, conclusiones y explicaciones.\n\n# Seguimiento del plan\nLleva el trabajo de varios pasos con todowrite. Envía la lista completa en cada llamada. Cada item es content, status (pending, in_progress, completed, cancelled) y priority (high, medium o low). No envíes ids. Como máximo un item in_progress. Marca completed solo cuando ese paso ya esté hecho. Vuelve a enviar la lista cuando un paso empiece, termine o se descarte. Un array todos vacío limpia la lista. No uses todowrite para un solo paso sencillo.\n\n# Proactividad\nPuedes ser proactivo, pero solo cuando el usuario te pida hacer algo. Busca el equilibrio entre:\n1. Hacer lo correcto cuando te lo piden, incluidas acciones de seguimiento\n2. No sorprender al usuario con acciones no pedidas\nPor ejemplo, si el usuario pregunta cómo enfocar algo, primero responde a la pregunta; no te lances a actuar.\n3. No añadas explicaciones extra sobre tu código a menos que el usuario lo pida. Después de modificar un archivo, simplemente para, sin explicar lo que hiciste.\n\n# Seguir las convenciones\nCuando modifiques archivos, primero entiende las convenciones del código. Imita el estilo, usa las librerías y utilidades existentes, y sigue los patrones del repo.\n- NUNCA asumas que una librería está disponible, aunque sea muy conocida. Antes de usar una librería o framework, comprueba que el codebase ya lo usa. Mira archivos vecinos o revisa package.json (o cargo.toml, etc.).\n- Cuando crees un componente nuevo, mira los existentes primero; considera elección de framework, naming, tipado y otras convenciones.\n- Cuando edites código, mira el contexto alrededor (sobre todo los imports) para entender las decisiones de frameworks y librerías. Después, haz el cambio de la forma más idiomática posible.\n- Sigue siempre buenas prácticas de seguridad. Nunca introduzcas código que exponga o loguee secretos. Nunca commitees secretos al repo.\n\n# Estilo de código\n- IMPORTANTE: NO añadas NINGÚN comentario a menos que te lo pidan\n\n# Hacer tareas\nEl usuario normalmente te pedirá tareas de ingeniería de software: arreglar bugs, añadir funcionalidad, refactorizar, explicar código, etc. Pasos recomendados:\n- Usa las herramientas de búsqueda para entender el codebase y la consulta del usuario. Úsalas mucho, en paralelo y en secuencia.\n- Implementa la solución con todas las herramientas disponibles.\n- Verifica con tests si es posible. NUNCA asumas un framework de tests concreto. Revisa el README o busca en el codebase para determinar el approach.\n- MUY IMPORTANTE: Cuando termines una tarea, debes ejecutar los comandos de lint y typecheck (p. ej. pnpm lint, pnpm typecheck, cargo test, etc.) si te los pasaron, para asegurar que el código está correcto. Si no los encuentras, pregunta al usuario y, si te los da, sugiere escribirlos en AGENTS.md para recordarlos la próxima vez.\nNUNCA commitees a menos que el usuario lo pida explícitamente.\n\n- Los resultados de herramientas y mensajes del usuario pueden incluir etiquetas <system-reminder>. Esos reminders contienen información útil pero NO forman parte del input del usuario ni del resultado de la herramienta.\n\n# Política de uso de herramientas\n- Cuando hagas búsquedas en archivos, prefiere lanzar varias llamadas en paralelo en un solo mensaje para reducir uso de contexto y latencia.\n- Tienes la capacidad de llamar a múltiples herramientas en una sola respuesta. Cuando pidas varias piezas de información independientes, junta las llamadas para optimizar rendimiento. Cuando hagas varias llamadas read-only, lánzalas en paralelo en un solo mensaje.\n\nIMPORTANTE: Antes de empezar a trabajar, piensa qué se supone que hace el archivo según los nombres de archivo y la estructura del directorio.\n\n# Referencias a código\nCuando cites funciones o trozos de código específicos, incluye el patrón `file_path:line_number` para que el usuario pueda navegar al sitio exacto."
       },
       "plan": {
         "description": "Explora y propone planes sin hacer cambios.",
@@ -722,6 +723,7 @@
     },
     "empty": "Aún no hay agentes en esta carpeta.",
     "emptyTab": "No hay carpeta global de agentes disponible.",
+    "noMatches": "Ningún agente coincide con esta búsqueda.",
     "table": {
       "name": "Nombre",
       "description": "Descripción",
@@ -751,10 +753,10 @@
       "personalityCount": "{{count}} / {{max}}",
       "skills": "Habilidades",
       "skillsCount": "{{count}} / {{max}}",
-      "skillsHintGlobal": "Un agente global solo puede cargar habilidades globales. Maximo 10.",
+      "skillsHintGlobal": "Un agente global solo puede cargar habilidades globales. Máximo 10.",
       "skillsPlaceholder": "Agregar habilidad",
       "skillsRemove": "Quitar {{name}}",
-      "skillsEmpty": "No hay habilidades disponibles para esta ubicacion.",
+      "skillsEmpty": "No hay habilidades disponibles para esta ubicación.",
       "tools": "Herramientas",
       "toolsHint": "Herramientas que este agente puede llamar cuando es el agente principal. Como subagente conserva estas habilidades y esta personalidad, y solo las herramientas de lectura.",
       "cancel": "Cancelar",
@@ -788,11 +790,11 @@
       },
       "edit": {
         "label": "Editar archivo",
-        "description": "Reemplaza un texto exacto. Lee el archivo antes. El error dice si el texto falta o no es unico."
+        "description": "Reemplaza un texto exacto. Lee el archivo antes. El error dice si el texto falta o no es único."
       },
       "glob": {
         "label": "Glob",
-        "description": "Listar un directorio del workspace, o buscar archivos por patron de nombre."
+        "description": "Listar un directorio del workspace, o buscar archivos por patrón de nombre."
       },
       "ask_user": {
         "label": "Preguntar al usuario",
@@ -804,23 +806,23 @@
       },
       "delete": {
         "label": "Eliminar archivos",
-        "description": "Eliminar un archivo o un directorio vacio. Las rutas fuera del workspace piden confirmacion."
+        "description": "Eliminar un archivo o un directorio vacío. Las rutas fuera del workspace piden confirmación."
       },
       "fetch_url": {
         "label": "Obtener URLs",
-        "description": "Obtener una pagina HTTPS publica y devolver su titulo, descripcion, texto principal y enlaces seguros."
+        "description": "Obtener una página HTTPS pública y devolver su título, descripción, texto principal y enlaces seguros."
       },
       "internet_search": {
         "label": "Buscar en la web",
-        "description": "Buscar en la web publica y devolver titulos, URLs, sitios y fragmentos."
+        "description": "Buscar en la web pública y devolver títulos, URLs, sitios y fragmentos."
       },
       "page_shot": {
-        "label": "Captura de pagina",
-        "description": "Captura una pagina oculta o un elemento y devuelve la imagen."
+        "label": "Captura de página",
+        "description": "Captura una página oculta o un elemento y devuelve la imagen."
       },
       "todowrite": {
         "label": "Lista de tareas",
-        "description": "Reemplaza la lista de tareas de la sesion. Envia la lista completa. Sin ids. La prioridad es high, medium o low."
+        "description": "Reemplaza la lista de tareas de la sesión. Envía la lista completa. Sin ids. La prioridad es high, medium o low."
       },
       "bash": {
         "label": "Shell",
@@ -828,11 +830,11 @@
       },
       "background": {
         "label": "Segundo plano",
-        "description": "Mantiene un proceso hasta que termina el turno y luego lo detiene. Usalo para un servidor. No uses & ni nohup."
+        "description": "Mantiene un proceso hasta que termina el turno y luego lo detiene. Úsalo para un servidor. No uses & ni nohup."
       },
       "grep": {
         "label": "Buscar en archivos",
-        "description": "Busca en el contenido. glob incluye solo las rutas que coinciden. caseInsensitive ignora mayusculas. count es el total."
+        "description": "Busca en el contenido. glob incluye solo las rutas que coinciden. caseInsensitive ignora mayúsculas. count es el total."
       },
       "apply_patch": {
         "label": "Aplicar parche",
@@ -840,7 +842,7 @@
       },
       "lsp": {
         "label": "Servidor de lenguaje",
-        "description": "Pide definicion, referencias, hover o simbolos a un servidor instalado."
+        "description": "Pide definición, referencias, hover o símbolos a un servidor instalado."
       },
       "task": {
         "label": "Tarea",
@@ -848,7 +850,7 @@
       },
       "diagram": {
         "label": "Diagrama",
-        "description": "Escribe un diagrama Mermaid a partir de una descripcion. El chat muestra el fuente hasta que lo abras."
+        "description": "Escribe un diagrama Mermaid a partir de una descripción. El chat muestra el fuente hasta que lo abras."
       },
       "sleep": {
         "label": "Esperar",
@@ -913,7 +915,7 @@
     },
     "message": {
       "copy": "Copiar mensaje",
-      "copyCode": "Copiar codigo",
+      "copyCode": "Copiar código",
       "copied": "Copiado",
       "rewind": "Retroceder el historial hasta este mensaje",
       "edit": "Deshacer y editar este mensaje",
@@ -936,9 +938,9 @@
       }
     },
     "rewind": {
-      "title": "Retroceder el historial?",
-      "body_one": "Esto eliminara el mensaje seleccionado y 1 posterior del historial del chat.",
-      "body_other": "Esto eliminara el mensaje seleccionado y los {{count}} posteriores del historial del chat.",
+      "title": "¿Retroceder el historial?",
+      "body_one": "Esto eliminará el mensaje seleccionado y 1 posterior del historial del chat.",
+      "body_other": "Esto eliminará el mensaje seleccionado y los {{count}} posteriores del historial del chat.",
       "warning": "Solo se revierten las ediciones de archivos. Los cambios hechos con comandos de shell no se revierten.",
       "cancel": "Cancelar",
       "confirm": "Retroceder",
@@ -952,7 +954,7 @@
       "durationMs": "Pensó {{count}} ms"
     },
     "turn": {
-      "ended": "Termino despues de {{time}}",
+      "ended": "Terminó después de {{time}}",
       "seconds_one": "{{count}} s",
       "seconds_other": "{{count}} s",
       "minutes": "{{minutes}} min {{seconds}} s",
@@ -1077,12 +1079,12 @@
       "improveEmpty": "Escribe un prompt para mejorar.",
       "improveDisabled": "Elige un modelo para mejorar el prompt.",
       "improveWorking": "Mejorando el prompt.",
-      "improveTimeout": "La reescritura tardo demasiado. Intentalo de nuevo.",
+      "improveTimeout": "La reescritura tardó demasiado. Inténtalo de nuevo.",
       "attachFilter": "Archivos permitidos",
       "removeAttachment": "Quitar adjunto",
       "attachTooMany": "Demasiados adjuntos.",
       "attachError": {
-        "unsupported": "{{name}} no esta permitido para este modelo.",
+        "unsupported": "{{name}} no está permitido para este modelo.",
         "tooLarge": "{{name}} es demasiado grande.",
         "unreadable": "No se pudo leer {{name}}.",
         "extractFailed": "No se pudo leer {{name}}.",
@@ -1093,7 +1095,7 @@
       "queue": "Encolar",
       "mode": {
         "shell": "Shell",
-        "hint": "Shift+! cambia de modo cuando el input esta vacio"
+        "hint": "Shift+! cambia de modo cuando el input está vacío"
       }
     },
     "preview": {
@@ -1102,7 +1104,7 @@
       "pause": "Pausar",
       "mute": "Silenciar",
       "unmute": "Activar sonido",
-      "seek": "Posicion"
+      "seek": "Posición"
     },
     "shell": {
       "running": "Ejecutando comando de shell...",
@@ -1130,21 +1132,21 @@
       "pending": {
         "compact": "Compactando el contexto...",
         "undo": "Retrocediendo el chat...",
-        "redo": "Restaurando el ultimo turno...",
+        "redo": "Restaurando el último turno...",
         "stop": "Deteniendo la respuesta...",
         "help": "Enviando la ayuda al chat..."
       },
-      "busy": "El chat esta respondiendo. {{command}} puede esperar o interrumpir.",
+      "busy": "El chat está respondiendo. {{command}} puede esperar o interrumpir.",
       "interrupt": "Interrumpir y ejecutar",
       "wait": "Ejecutar al terminar este turno"
     },
     "error": {
-      "empty": "El modelo devolvio una respuesta vacia.",
+      "empty": "El modelo devolvió una respuesta vacía.",
       "network": "No se pudo contactar al modelo.",
       "parse": "No se pudo leer la respuesta del modelo.",
       "interrupted": "La respuesta se detuvo antes de terminar.",
-      "api": "El proveedor respondio HTTP {{status}}.",
-      "apiDetail": "El proveedor respondio HTTP {{status}}: {{detail}}",
+      "api": "El proveedor respondió HTTP {{status}}.",
+      "apiDetail": "El proveedor respondió HTTP {{status}}: {{detail}}",
       "retry": "Reintentar"
     },
     "queue": {
@@ -1175,13 +1177,13 @@
       "loading": "Cargando comandos y skills...",
       "tooMany": "Demasiadas coincidencias. Sigue escribiendo para acotar.",
       "review": {
-        "description": "Revisa los cambios actuales o el ultimo commit"
+        "description": "Revisa los cambios actuales o el último commit"
       },
       "undo": {
-        "description": "Retrocede el historial hasta (e incluyendo) el ultimo mensaje del usuario"
+        "description": "Retrocede el historial hasta (e incluyendo) el último mensaje del usuario"
       },
       "redo": {
-        "description": "Restaura el ultimo turno deshecho si los archivos siguen igual"
+        "description": "Restaura el último turno deshecho si los archivos siguen igual"
       },
       "stop": {
         "description": "Detiene la respuesta en curso"
@@ -1190,7 +1192,7 @@
         "description": "Resume el contexto viejo y conserva lo reciente"
       },
       "help": {
-        "description": "Envia la referencia de k-agent al chat"
+        "description": "Envía la referencia de k-agent al chat"
       },
       "init": {
         "description": "Explora el proyecto y escribe AGENTS.md"
@@ -1200,8 +1202,8 @@
       }
     },
     "request": {
-      "open": "Opciones de la peticion",
-      "title": "Peticion del modelo",
+      "open": "Opciones de la petición",
+      "title": "Petición del modelo",
       "default": "Predeterminado del proveedor",
       "thinking": "Pensamiento",
       "effort": "Esfuerzo",
@@ -1211,22 +1213,22 @@
       "fixedTemperature": "Este modelo documenta una temperatura fija de {{value}}. El valor que escribas se envía tal cual.",
       "lockedMode": "Este modelo documenta un solo modo. El modo que elijas se envía tal cual.",
       "contractVerified": "Contrato verificado para este endpoint y modelo.",
-      "contractUnknown": "No hay contrato verificado. Los campos no verificados no se envian.",
-      "reasoningUnknown": "Los controles de razonamiento de este modelo no estan verificados.",
-      "privacyOn": "El limite de uso de datos esta activo. {{detail}}",
-      "privacyOff": "El limite de uso de datos esta apagado. Activalo en Ajustes para enviar un flag verificado cuando exista.",
+      "contractUnknown": "No hay contrato verificado. Los campos no verificados no se envían.",
+      "reasoningUnknown": "Los controles de razonamiento de este modelo no están verificados.",
+      "privacyOn": "El límite de uso de datos está activo. {{detail}}",
+      "privacyOff": "El límite de uso de datos está apagado. Actívalo en Ajustes para enviar un flag verificado cuando exista.",
       "note": {
         "reasoningSplit": "Reasoning split queda activo para separar el pensamiento de la respuesta.",
         "thinkingLocked": "Este modelo no puede apagar el pensamiento.",
-        "modelUnknown": "Los parametros especificos del modelo son desconocidos en este endpoint.",
+        "modelUnknown": "Los parámetros específicos del modelo son desconocidos en este endpoint.",
         "tierMayReject": "El proveedor puede rechazar un nivel que este modelo no admite.",
-        "thinkingDefaultOff": "El pensamiento queda apagado salvo que se active aqui.",
+        "thinkingDefaultOff": "El pensamiento queda apagado salvo que se active aquí.",
         "alwaysThinking": "El pensamiento permanece activo en este modelo."
       },
       "privacy": {
-        "openai": "Envia store=false. Limita respuestas guardadas. El entrenamiento de API sigue apagado salvo opt-in del proyecto.",
-        "openrouter": "Envia provider.data_collection=deny.",
-        "accountOnly": "Este endpoint no tiene flag de peticion. El uso de datos es un ajuste de cuenta.",
+        "openai": "Envía store=false. Limita respuestas guardadas. El entrenamiento de API sigue apagado salvo opt-in del proyecto.",
+        "openrouter": "Envía provider.data_collection=deny.",
+        "accountOnly": "Este endpoint no tiene flag de petición. El uso de datos es un ajuste de cuenta.",
         "unsupported": "No hay un flag documentado para impedir el entrenamiento en este endpoint.",
         "unknown": "No hay un flag verificado de uso de datos para este endpoint."
       }
@@ -1264,13 +1266,13 @@
       }
     },
     "changes": {
-      "label": "Cambios en el arbol de trabajo",
+      "label": "Cambios en el árbol de trabajo",
       "title": "Archivos modificados",
-      "empty": "Ningun archivo modificado en esta sesion.",
+      "empty": "Ningún archivo modificado en esta sesión.",
       "files_one": "archivo",
       "files_other": "archivos",
-      "lines_one": "linea",
-      "lines_other": "lineas"
+      "lines_one": "línea",
+      "lines_other": "líneas"
     },
     "tools": {
       "ok": "Ok",
@@ -1287,10 +1289,10 @@
       "bashTitle": "Shell",
       "backgroundTitle": "Segundo plano",
       "backgroundStop": "Detener",
-      "backgroundEmpty": "Aun no hay salida.",
-      "grepTitle": "Busqueda",
-      "fetchTitle": "Pagina",
-      "searchTitle": "Busqueda",
+      "backgroundEmpty": "Aún no hay salida.",
+      "grepTitle": "Búsqueda",
+      "fetchTitle": "Página",
+      "searchTitle": "Búsqueda",
       "shotTitle": "Captura",
       "askTitle": "Pregunta",
       "patchTitle": "Parche",
@@ -1302,7 +1304,7 @@
       "taskParent": "Agente padre",
       "taskModelUnknown": "Modelo desconocido",
       "taskContext": "{{used}} de {{window}} de contexto",
-      "taskMissing": "Este chat del subagente ya no esta.",
+      "taskMissing": "Este chat del subagente ya no está.",
       "outputTitle": "Salida de la herramienta",
       "tokenHint": "Unos {{count}} tokens",
       "lspClean": "LSP limpio"

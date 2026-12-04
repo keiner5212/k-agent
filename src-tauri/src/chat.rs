@@ -3690,6 +3690,15 @@ impl Drop for CatalogRunSlot {
     }
 }
 
+/// The tool scope of the run goes away with the run.
+struct CatalogScopeGuard(String);
+
+impl Drop for CatalogScopeGuard {
+    fn drop(&mut self) {
+        crate::tools::clear_catalog_scope(&self.0);
+    }
+}
+
 /// Update the model catalog of one provider with the app generation model.
 #[tauri::command]
 pub async fn run_catalog_update(
@@ -3745,6 +3754,7 @@ async fn run_catalog_update_inner(
             catalog_path,
         },
     );
+    let _scope = CatalogScopeGuard(input.run_id.clone());
     let tool_names = vec![
         tools::INTERNET_SEARCH_TOOL_NAME.to_string(),
         tools::FETCH_URL_TOOL_NAME.to_string(),

@@ -2,16 +2,10 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { Dialog } from "@/components/Dialog";
-import {
-  agentRoster,
-  buildAgentsMdRules,
-  buildMcpTools,
-  buildWorkspaceNotes,
-  composeAgentSystem,
-} from "@/lib/agent-system";
+import { agentRoster, systemPromptParts } from "@/lib/agent-system";
 import { useAgentsMdStore } from "@/lib/agents-md";
 import { useAgentsStore } from "@/lib/agents";
-import { hostContextSection, loadHostContext } from "@/lib/app-context";
+import { loadHostContext } from "@/lib/app-context";
 import { resolveAgentMeta } from "@/lib/builtin-agents";
 import { useComposerStore } from "@/lib/composer";
 import {
@@ -115,28 +109,26 @@ export const ContextUsage = (): ReactNode => {
     if (!started || !agent) return { extras, sections };
     const loadedSkills = loadedSkillKey.length > 0 ? loadedSkillKey.split("\0") : [];
     const shape = promptShapeForModel(selection?.modelId ?? "");
-    const agentSystem = [
-      composeAgentSystem(
-        agent,
-        skillContexts,
-        loadedSkills,
-        agentRoster(agentContexts, agent.name),
-        shape,
-        readBeforeEdit,
-      ),
-      buildMcpTools(mcpServers, shape),
-      buildWorkspaceNotes(workspaceMemoryEnabled, notes, shape),
-    ]
-      .filter((part) => part.length > 0)
-      .join("\n\n");
-    const environment = hostContextSection(hostBody, shape);
-    const systemParts: string[] = [];
-    if (environment.length > 0) systemParts.push(environment);
-    if (agentSystem.length > 0) systemParts.push(agentSystem);
-    const language = forceResponseLanguage ? responseLanguageDirective(responseLanguage) : "";
-    const rules = buildAgentsMdRules(agentsMdFiles, shape);
-    const tools = agent.tools ?? [];
     const roster = agentRoster(agentContexts, agent.name);
+    const parts = systemPromptParts({
+      agent,
+      skillContexts,
+      loadedSkills,
+      roster,
+      mcpServers,
+      workspaceMemoryEnabled,
+      notes,
+      agentsMdFiles,
+      hostBody,
+      shape,
+      readBeforeEdit,
+    });
+    const systemParts: string[] = [];
+    if (parts.environment.length > 0) systemParts.push(parts.environment);
+    if (parts.base.length > 0) systemParts.push(parts.base);
+    const language = forceResponseLanguage ? responseLanguageDirective(responseLanguage) : "";
+    const rules = parts.rules;
+    const tools = agent.tools ?? [];
     extras.systemPrompt = estimateTokensFromText(systemParts.join("\n\n"));
     extras.languageDirective = estimateTokensFromText(language);
     extras.rules = estimateTokensFromText(rules);

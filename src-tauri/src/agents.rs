@@ -476,31 +476,16 @@ fn write_agent_md(dir: &Path, content: &str) -> Result<(), AgentError> {
     Ok(())
 }
 
+/// The agent as the app sees it. A reference the app no longer accepts is
+/// dropped from the result; the file is only rewritten by a create or an update.
 fn agent_meta_from_dir(
     dir: &Path,
     id: String,
     live: &HashSet<AgentSkillRef>,
-) -> Result<(AgentMeta, bool), AgentError> {
+) -> Result<AgentMeta, AgentError> {
     let parsed = read_parsed_agent(dir)?;
     let skills = sanitize_skills(&parsed.skills, live);
     let tools = sanitize_tools(&parsed.tools);
-    let changed = skills != parsed.skills || tools != parsed.tools;
-    if changed {
-        write_agent_md(
-            dir,
-            &build_agent_md(
-                if parsed.name.is_empty() {
-                    &id
-                } else {
-                    &parsed.name
-                },
-                &parsed.description,
-                &skills,
-                &tools,
-                &parsed.body,
-            ),
-        )?;
-    }
     let display_name = if parsed.name.is_empty() {
         id.clone()
     } else {
@@ -508,19 +493,16 @@ fn agent_meta_from_dir(
     };
     let personality = parsed.body;
     let estimated_tokens = estimate_tokens(&personality);
-    Ok((
-        AgentMeta {
-            id,
-            path: dir.display().to_string(),
-            name: display_name,
-            description: parsed.description,
-            personality,
-            estimated_tokens,
-            skills,
-            tools,
-        },
-        changed,
-    ))
+    Ok(AgentMeta {
+        id,
+        path: dir.display().to_string(),
+        name: display_name,
+        description: parsed.description,
+        personality,
+        estimated_tokens,
+        skills,
+        tools,
+    })
 }
 
 fn list_agents_in(
@@ -556,7 +538,7 @@ fn list_agents_in(
             continue;
         }
         match agent_meta_from_dir(&path, name.to_string(), live) {
-            Ok((meta, _)) => agents.push(meta),
+            Ok(meta) => agents.push(meta),
             Err(_) => continue,
         }
     }
@@ -728,7 +710,7 @@ pub async fn read_agent_meta(
     }
     ensure_inside(&agent_path, &root)?;
     ensure_global_agents_root(&root, &home)?;
-    let (meta, _) = agent_meta_from_dir(&agent_path, validated, &live)?;
+    let meta = agent_meta_from_dir(&agent_path, validated, &live)?;
     Ok(meta)
 }
 

@@ -229,7 +229,7 @@ The README template below covers docs and the `cargo test --test tools_examples`
 ## i18n
 
 - Language list: `SUPPORTED_LANGUAGES` in `src/types/settings.ts` only.
-- Every user-visible string in `en.json` and `es.json`. ASCII in authored JSON.
+- Every user-visible string in `en.json` and `es.json`. ASCII punctuation in authored JSON; `es.json` may use accented letters.
 - Interpolation: `{{name}}`.
 - Every entry in `AGENT_TOOL_IDS` (`src/types/agents.ts`) needs `agents.tools.<id>.label` and `agents.tools.<id>.description` in both locales. The agent form reads them via `t(\`agents.tools.${tool}.label\`)` and `t(\`agents.tools.${tool}.description\`)`; missing keys render the raw path as the toggle label. When `ToolCallsBlock` (`src/features/chat/ToolCallsBlock.tsx`) shows a preview for the tool, also add a `chat.tools.<idTitle>Title`entry in both locales.`CHAT_TOOL_DESCRIPTIONS` stays English: it is sent to the LLM, not rendered.
 
@@ -284,6 +284,7 @@ Color tokens live in `src/styles/tokens.css` (no `--color-` prefix). Always refe
 
 Spacing scale (`--space-0` through `--space-10`, increments of 4px):
 
+- `--space-half` (2px, fixed px): optical corrections only, such as pill padding and the toggle thumb inset. It does not scale with `--text-scale`.
 - `--space-1` (4px): tight inline gap, list gap between rows.
 - `--space-2` (8px): default gap between related elements, list padding.
 - `--space-3` (12px): panel padding, gap between sections.

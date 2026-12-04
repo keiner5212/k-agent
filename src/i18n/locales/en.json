@@ -651,6 +651,7 @@
     },
     "empty": "No skills detected in this folder yet.",
     "emptyTab": "Launch the app with a workspace path to see local skills.",
+    "noMatches": "No skills match this search.",
     "table": {
       "name": "Name",
       "description": "Description",
@@ -722,6 +723,7 @@
     },
     "empty": "No agents in this folder yet.",
     "emptyTab": "No global agents folder is available.",
+    "noMatches": "No agents match this search.",
     "table": {
       "name": "Name",
       "description": "Description",

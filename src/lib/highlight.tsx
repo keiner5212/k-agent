@@ -12,3 +12,9 @@ export const highlightMatch = (text: string, query: string): ReactNode => {
     </>
   );
 };
+
+export const matchesQuery = (parts: readonly (string | undefined)[], query: string): boolean => {
+  if (query.length === 0) return true;
+  const needle = query.toLowerCase();
+  return parts.some((part) => (part ?? "").toLowerCase().includes(needle));
+};

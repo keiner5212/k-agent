@@ -52,6 +52,8 @@ export type SessionRecord = {
 export type SessionsSnapshot = {
   activeSessionId: string;
   sessions: SessionRecord[];
+  /** The sessions the backend must write. Omitted writes every session. */
+  changedIds?: string[];
 };
 
 export const TITLE_MAX_LENGTH = 60;

@@ -839,6 +839,7 @@ pub async fn save_mcp_server(
             remove_server_dir(dir).await?;
         }
     }
+    crate::mcp_client::shutdown_stdio().await;
     Ok(redact(stored))
 }
 
@@ -874,6 +875,7 @@ pub async fn delete_mcp_server(app: AppHandle, id: String) -> Result<(), McpServ
         }
     }
     remove_server_dir(&dir).await?;
+    crate::mcp_client::shutdown_stdio().await;
     forget_secret_keys(&app, &keys).await
 }
 
@@ -899,6 +901,7 @@ pub async fn set_mcp_server_enabled(
     let (dir, mut server) = load_one(&app, &id).await?;
     server.enabled = enabled;
     write_server(&dir, &server).await?;
+    crate::mcp_client::shutdown_stdio().await;
     Ok(redact(server))
 }
 

@@ -4,7 +4,7 @@ import { Folder, FileText, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react"
 import { GlassButton } from "@/components/GlassButton";
 import { IconButton } from "@/components/IconButton";
 import { Table, type TableColumn } from "@/components/Table";
-import { highlightMatch } from "@/lib/highlight";
+import { highlightMatch, matchesQuery } from "@/lib/highlight";
 import { builtinAgentContext } from "@/lib/builtin-agents";
 import { useAgentsStore } from "@/lib/agents";
 import { useSkillsStore } from "@/lib/skills";
@@ -133,12 +133,14 @@ export const AgentsPanel = ({ query }: AgentsPanelProps): ReactNode => {
             context={builtinContext}
             readOnly
             hint={t("agents.builtin.hint")}
+            query={query}
             onEdit={setDefaultEditTarget}
             onEditPersonality={setDefaultViewTarget}
           />
         ) : active ? (
           <AgentContextView
             context={active}
+            query={query}
             onCreate={() => setCreateOpen(true)}
             onEdit={setEditTarget}
             onEditPersonality={setPersonalityTarget}
@@ -245,6 +247,7 @@ export const AgentsPanel = ({ query }: AgentsPanelProps): ReactNode => {
 
 type AgentContextViewProps = {
   context: AgentContextType;
+  query: string;
   readOnly?: boolean;
   hint?: string;
   onCreate?: () => void;
@@ -255,6 +258,7 @@ type AgentContextViewProps = {
 
 const AgentContextView = ({
   context,
+  query,
   readOnly = false,
   hint,
   onCreate,
@@ -263,13 +267,17 @@ const AgentContextView = ({
   onDelete,
 }: AgentContextViewProps): ReactNode => {
   const { t } = useTranslation();
+  const rows = useMemo(
+    () => context.agents.filter((agent) => matchesQuery([agent.name, agent.description], query)),
+    [context.agents, query],
+  );
   const columns = useMemo(
     (): TableColumn<AgentMeta>[] => [
       {
         id: "name",
         header: t("agents.table.name"),
         className: "data-table__name",
-        render: (agent) => agent.name,
+        render: (agent) => highlightMatch(agent.name, query),
       },
       {
         id: "description",
@@ -280,7 +288,9 @@ const AgentContextView = ({
           "data-empty": agent.description.trim() ? undefined : "true",
         }),
         render: (agent) =>
-          agent.description.trim() ? agent.description : t("agents.table.noDescription"),
+          agent.description.trim()
+            ? highlightMatch(agent.description, query)
+            : t("agents.table.noDescription"),
       },
       {
         id: "tokens",
@@ -326,7 +336,7 @@ const AgentContextView = ({
         ),
       },
     ],
-    [onDelete, onEdit, onEditPersonality, readOnly, t],
+    [onDelete, onEdit, onEditPersonality, query, readOnly, t],
   );
 
   return (
@@ -351,10 +361,12 @@ const AgentContextView = ({
       {hint ? <p className="skill-context__hint">{hint}</p> : null}
       {context.agents.length === 0 ? (
         <p className="skill-context__empty">{t("agents.empty")}</p>
+      ) : rows.length === 0 ? (
+        <p className="skill-context__empty">{t("agents.noMatches")}</p>
       ) : (
         <Table
           columns={columns}
-          rows={context.agents}
+          rows={rows}
           rowKey={(agent) => agent.id}
           rowTitle={(agent) => agent.path}
           layout="fixed"

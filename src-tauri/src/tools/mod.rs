@@ -405,6 +405,25 @@ pub fn set_catalog_scope(session_id: &str, scope: update_model_catalog::CatalogS
     }
 }
 
+pub fn clear_catalog_scope(session_id: &str) {
+    if let Ok(mut scopes) = catalog_scopes().lock() {
+        scopes.remove(session_id);
+    }
+}
+
+/// Drop every grant a deleted session left behind.
+pub fn forget_session(session_id: &str) {
+    let prefix = format!("{session_id}::");
+    if let Ok(mut grants) = tool_grants().lock() {
+        grants.retain(|key| !key.starts_with(&prefix));
+    }
+    if let Ok(mut sessions) = allow_all_sessions().lock() {
+        sessions.remove(session_id);
+    }
+    tool_utils::workspace::forget_session(session_id);
+    bash::forget_shell_session(session_id);
+}
+
 pub fn catalog_scope(session_id: Option<&str>) -> Option<update_model_catalog::CatalogScope> {
     let session_id = session_id.filter(|id| !id.is_empty())?;
     catalog_scopes()

@@ -569,18 +569,39 @@ pub async fn call_tool(
     }
 }
 
-async fn call_stdio(
-    server: &McpServer,
-    name: &str,
-    arguments: Value,
-) -> Result<String, McpServerError> {
-    let command = server
-        .command
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .ok_or(McpServerError::CommandRequired)?;
+/// One stdio server that stays up between calls.
+struct StdioSession {
+    child: tokio::process::Child,
+    stdin: tokio::process::ChildStdin,
+    reader: BufReader<tokio::process::ChildStdout>,
+    next_id: u64,
+}
 
+type StdioSlot = std::sync::Arc<tokio::sync::Mutex<Option<StdioSession>>>;
+
+fn stdio_sessions() -> &'static std::sync::Mutex<HashMap<String, StdioSlot>> {
+    static SESSIONS: std::sync::OnceLock<std::sync::Mutex<HashMap<String, StdioSlot>>> =
+        std::sync::OnceLock::new();
+    SESSIONS.get_or_init(|| std::sync::Mutex::new(HashMap::new()))
+}
+
+/// The process identity of a server. A changed command, cwd or env starts a new child.
+fn stdio_key(server: &McpServer, command: &str) -> String {
+    let mut env: Vec<String> = server
+        .probe_env()
+        .iter()
+        .map(|(key, value)| format!("{key}={value}"))
+        .collect();
+    env.sort();
+    format!(
+        "{command}\u{0}{}\u{0}{}\u{0}{}",
+        server.args.join("\u{1}"),
+        server.cwd.clone().unwrap_or_default(),
+        env.join("\u{1}")
+    )
+}
+
+async fn open_stdio(server: &McpServer, command: &str) -> Result<StdioSession, McpServerError> {
     let mut child = Command::from(crate::compat::exec::command(command, &server.args));
     child
         .stdin(Stdio::piped())
@@ -607,7 +628,7 @@ async fn call_stdio(
     if let Some(pid) = child.id() {
         crate::compat::process::protect_pid(pid);
     }
-    let stdin = child
+    let mut stdin = child
         .stdin
         .take()
         .ok_or_else(|| McpServerError::CallFailed("stdin unavailable".into()))?;
@@ -615,10 +636,9 @@ async fn call_stdio(
         .stdout
         .take()
         .ok_or_else(|| McpServerError::CallFailed("stdout unavailable".into()))?;
+    let mut reader = BufReader::new(stdout);
 
-    let invoke = async {
-        let mut stdin = stdin;
-        let mut reader = BufReader::new(stdout);
+    let handshake = async {
         rpc_request_stdio(
             &mut reader,
             &mut stdin,
@@ -642,27 +662,94 @@ async fn call_stdio(
                 "params": {}
             }),
         )
-        .await?;
-        let result = rpc_request_stdio(
-            &mut reader,
-            &mut stdin,
-            2,
-            "tools/call",
-            json!({
-                "name": name,
-                "arguments": arguments,
-            }),
-        )
-        .await?;
-        Ok(tool_result_text(result))
+        .await
     };
-
-    let result = timeout(MCP_CALL_TIMEOUT, invoke).await;
-    let _ = child.kill().await;
-    match result {
-        Ok(Ok(text)) => Ok(text),
+    let opened = match timeout(MCP_PROBE_TIMEOUT, handshake).await {
+        Ok(Ok(())) => Ok(()),
         Ok(Err(error)) => Err(error),
         Err(_) => Err(McpServerError::CallFailed("timed out".into())),
+    };
+    if let Err(error) = opened {
+        let _ = child.kill().await;
+        return Err(error);
+    }
+    Ok(StdioSession {
+        child,
+        stdin,
+        reader,
+        next_id: 2,
+    })
+}
+
+async fn call_stdio(
+    server: &McpServer,
+    name: &str,
+    arguments: Value,
+) -> Result<String, McpServerError> {
+    let command = server
+        .command
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .ok_or(McpServerError::CommandRequired)?;
+
+    let slot = {
+        let mut sessions = stdio_sessions()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        sessions
+            .entry(stdio_key(server, command))
+            .or_insert_with(|| std::sync::Arc::new(tokio::sync::Mutex::new(None)))
+            .clone()
+    };
+    // One request at a time per server: the stream carries the answers in order.
+    let mut slot = slot.lock().await;
+    if slot.is_none() {
+        *slot = Some(open_stdio(server, command).await?);
+    }
+    let Some(session) = slot.as_mut() else {
+        return Err(McpServerError::CallFailed(
+            "stdio session unavailable".into(),
+        ));
+    };
+    let id = session.next_id;
+    session.next_id += 1;
+    let call = rpc_request_stdio(
+        &mut session.reader,
+        &mut session.stdin,
+        id,
+        "tools/call",
+        json!({
+            "name": name,
+            "arguments": arguments,
+        }),
+    );
+    let result = match timeout(MCP_CALL_TIMEOUT, call).await {
+        Ok(Ok(result)) => Ok(tool_result_text(result)),
+        Ok(Err(error)) => Err(error),
+        Err(_) => Err(McpServerError::CallFailed("timed out".into())),
+    };
+    if result.is_err() {
+        // A failed or timed out call leaves the stream out of step. Start over next time.
+        if let Some(mut dead) = slot.take() {
+            let _ = dead.child.kill().await;
+        }
+    }
+    result
+}
+
+/// Stop every stdio server. A saved, removed or disabled server must not keep its child.
+pub async fn shutdown_stdio() {
+    let slots: Vec<StdioSlot> = {
+        let mut sessions = stdio_sessions()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        sessions.drain().map(|(_, slot)| slot).collect()
+    };
+    for slot in slots {
+        if let Some(mut session) = slot.lock().await.take() {
+            let _ = session.child.kill().await;
+        }
     }
 }
 

@@ -4,7 +4,7 @@ import { Folder, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { GlassButton } from "@/components/GlassButton";
 import { IconButton } from "@/components/IconButton";
 import { Table, type TableColumn } from "@/components/Table";
-import { highlightMatch } from "@/lib/highlight";
+import { highlightMatch, matchesQuery } from "@/lib/highlight";
 import { useSkillsStore } from "@/lib/skills";
 import { nextTabIndex, tabStep } from "@/lib/tab-strip";
 import { hydrateWorkspaceConfig } from "@/lib/workspace-config";
@@ -124,6 +124,7 @@ export const SkillsPanel = ({ query }: SkillsPanelProps): ReactNode => {
         {active ? (
           <SkillContextView
             context={active}
+            query={query}
             onCreate={() => setCreateName(active.path)}
             onEdit={(skill) => setEditorSkill(skill)}
             onDelete={(skill) => setDeleteTarget({ id: skill.id })}
@@ -183,6 +184,7 @@ export const SkillsPanel = ({ query }: SkillsPanelProps): ReactNode => {
 
 type SkillContextViewProps = {
   context: SkillContextType;
+  query: string;
   onCreate: () => void;
   onEdit: (skill: SkillInfo) => void;
   onDelete: (skill: SkillInfo) => void;
@@ -190,18 +192,23 @@ type SkillContextViewProps = {
 
 const SkillContextView = ({
   context,
+  query,
   onCreate,
   onEdit,
   onDelete,
 }: SkillContextViewProps): ReactNode => {
   const { t } = useTranslation();
+  const rows = useMemo(
+    () => context.skills.filter((skill) => matchesQuery([skill.name, skill.description], query)),
+    [context.skills, query],
+  );
   const columns = useMemo(
     (): TableColumn<SkillInfo>[] => [
       {
         id: "name",
         header: t("skills.table.name"),
         className: "data-table__name",
-        render: (skill) => skill.name,
+        render: (skill) => highlightMatch(skill.name, query),
       },
       {
         id: "description",
@@ -212,7 +219,9 @@ const SkillContextView = ({
           "data-empty": skill.description.trim() ? undefined : "true",
         }),
         render: (skill) =>
-          skill.description.trim() ? skill.description : t("skills.table.noDescription"),
+          skill.description.trim()
+            ? highlightMatch(skill.description, query)
+            : t("skills.table.noDescription"),
       },
       {
         id: "tokens",
@@ -239,7 +248,7 @@ const SkillContextView = ({
         ),
       },
     ],
-    [onDelete, onEdit, t],
+    [onDelete, onEdit, query, t],
   );
 
   return (
@@ -261,10 +270,12 @@ const SkillContextView = ({
       </div>
       {context.skills.length === 0 ? (
         <p className="skill-context__empty">{t("skills.empty")}</p>
+      ) : rows.length === 0 ? (
+        <p className="skill-context__empty">{t("skills.noMatches")}</p>
       ) : (
         <Table
           columns={columns}
-          rows={context.skills}
+          rows={rows}
           rowKey={(skill) => skill.id}
           rowTitle={(skill) => skill.path}
           layout="fixed"

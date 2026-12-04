@@ -111,6 +111,12 @@ fn grant_session(session_id: Option<&str>) {
     grant_in(session_grants(), session_id);
 }
 
+pub fn forget_session(session_id: &str) {
+    if let Ok(mut grants) = session_grants().lock() {
+        grants.remove(session_id);
+    }
+}
+
 fn grant_in(grants: &Mutex<HashSet<String>>, session_id: Option<&str>) {
     let Some(session_id) = session_id.filter(|id| !id.is_empty()) else {
         return;

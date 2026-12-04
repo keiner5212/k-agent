@@ -1411,6 +1411,12 @@ pub fn grant_shell_session(session_id: Option<&str>) {
     }
 }
 
+pub fn forget_shell_session(session_id: &str) {
+    if let Ok(mut grants) = shell_grants().lock() {
+        grants.remove(session_id);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -127,6 +127,9 @@ pub struct ModelContext {
 pub struct SessionsSnapshot {
     pub active_session_id: String,
     pub sessions: Vec<SessionRecord>,
+    /// The sessions the caller changed. `None` writes every session.
+    #[serde(default)]
+    pub changed_ids: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -251,6 +254,7 @@ fn empty_snapshot() -> SessionsSnapshot {
             provider_id: None,
             model_id: None,
         }],
+        changed_ids: None,
     }
 }
 
@@ -553,6 +557,7 @@ fn prune_removed_session_dirs(
         if keep.contains(id) || !is_safe_id(id) {
             continue;
         }
+        crate::tools::forget_session(id);
         let path = session_dir(app, id)?;
         let _ = std::fs::remove_dir_all(path);
     }
@@ -582,16 +587,29 @@ fn save_snapshot_sync(
     let previously_listed: HashSet<String> = read_thin_index(app)
         .map(|index| index.sessions.into_iter().map(|entry| entry.id).collect())
         .unwrap_or_default();
+    let changed: Option<HashSet<&str>> = snapshot
+        .changed_ids
+        .as_ref()
+        .map(|ids| ids.iter().map(String::as_str).collect());
     for session in &mut snapshot.sessions {
-        write_session_record(app, session)?;
+        let dirty = changed
+            .as_ref()
+            .is_none_or(|ids| ids.contains(session.id.as_str()));
+        if dirty {
+            write_session_record(app, session)?;
+        }
     }
     write_index(app, snapshot)?;
     prune_removed_session_dirs(app, &keep, &previously_listed)?;
-    delete_orphan_children(app, &keep)?;
+    delete_orphan_children(app, snapshot, &keep)?;
     Ok(())
 }
 
-fn delete_orphan_children(app: &AppHandle, live_ids: &HashSet<String>) -> Result<(), SessionError> {
+fn delete_orphan_children(
+    app: &AppHandle,
+    snapshot: &SessionsSnapshot,
+    live_ids: &HashSet<String>,
+) -> Result<(), SessionError> {
     let root = sessions_root(app)?;
     if !root.exists() {
         return Ok(());
@@ -603,10 +621,14 @@ fn delete_orphan_children(app: &AppHandle, live_ids: &HashSet<String>) -> Result
         if !is_safe_id(&name) {
             continue;
         }
-        let Ok(session) = read_session_record(app, &name) else {
-            continue;
+        let parent = match snapshot.sessions.iter().find(|session| session.id == name) {
+            Some(session) => session.parent_session_id.clone(),
+            None => match read_session_record(app, &name) {
+                Ok(session) => session.parent_session_id,
+                Err(_) => continue,
+            },
         };
-        let Some(parent) = session.parent_session_id else {
+        let Some(parent) = parent else {
             continue;
         };
         if live_ids.contains(&parent) {
@@ -665,6 +687,7 @@ fn load_from_session_dirs(app: &AppHandle) -> Result<SessionsSnapshot, SessionEr
     Ok(SessionsSnapshot {
         active_session_id,
         sessions,
+        changed_ids: None,
     })
 }
 

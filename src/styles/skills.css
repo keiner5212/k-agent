@@ -33,7 +33,7 @@
   display: inline-flex;
   align-items: stretch;
   gap: var(--space-1);
-  padding: 2px;
+  padding: var(--space-half);
   background-color: var(--surface-elevated);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -795,7 +795,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  padding: 2px var(--space-1) 2px var(--space-2);
+  padding: var(--space-half) var(--space-1) var(--space-half) var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background-color: var(--background);
@@ -905,7 +905,7 @@
 .model-row {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-half);
   padding: var(--space-2);
   background-color: var(--background);
   border: 1px solid var(--border);

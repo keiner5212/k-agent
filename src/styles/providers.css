@@ -64,7 +64,7 @@
 .provider-card__actions {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-half);
 }
 
 .provider-card__url {
@@ -261,7 +261,7 @@
 .search-mark {
   background-color: color-mix(in oklch, var(--accent) 45%, transparent);
   color: inherit;
-  padding: 0 2px;
+  padding: 0 var(--space-half);
   border-radius: 2px;
   font-weight: var(--weight-semibold);
 }
