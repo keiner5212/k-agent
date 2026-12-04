@@ -12,6 +12,7 @@ had to live with it.
 
 ### Fixed
 
+- A pasted image is named after its content. The same file pasted twice is one attachment, not two.
 - The request options that could not be changed now can. The temperature and the thinking mode send the value you type, and the panel says that the provider documents a single value.
 - The change bar counts the lines a file really changed. The diff runs in Rust with a real diff engine, so a big file no longer falls back to a guess.
 - A language server no longer overlaps another one. A file name wins over an extension, so `docker-compose.yml` goes to the compose server and `playbook.yml` to the ansible one.
@@ -21,6 +22,7 @@ had to live with it.
 
 ### Added
 
+- The catalog of a provider updates from the app. The button in the providers table reads the official docs of that provider and fills the real limits, prices and flags of its models. The result goes to the user catalog in the config dir, so it works from the installed app and the models use the new data right away. A model the provider added in the meantime shows up in the picker.
 - Every agent prompt is XML for every model. The tags divide the prompt, the answer stays markdown.
 - `fetch_url` shows the icon of the page on the right of the tool row. The model never sees it.
 - The `sleep` tool waits up to 15 minutes and ends early when the turn is cancelled.

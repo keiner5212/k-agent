@@ -1,50 +1,25 @@
 use std::fs;
-use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Map, Value};
 
 use super::tool_utils::files::write_atomic;
 use super::{Tool, ToolContext, ToolDisplay, ToolOutcome, ToolSpec, ToonValue, TOOL_KIND_ACTION};
-use crate::catalog::CatalogEntry;
+use crate::catalog::{merge_entry, CatalogEntry};
 
 pub const NAME: &str = "update_model_catalog";
 
-const DESCRIPTION: &str = "Update the bundled model catalog for one provider. Merges the given entries into src-tauri/catalog/models.json and refreshes the date in docs/model-catalog.md. Entries are matched by id. Nothing is deleted.";
+const DESCRIPTION: &str = "Update the model catalog of one provider. Merges the given entries into the user catalog of the provider, so the app knows the real limits, prices and flags of those models. Entries are matched by id. Nothing is deleted.";
 
 const MAX_ENTRIES: usize = 200;
-const MAX_CATALOG_BYTES: u64 = 8 * 1024 * 1024;
 
-const CATALOG_RELATIVE: &str = "src-tauri/catalog/models.json";
-const DOCS_RELATIVE: &str = "docs/model-catalog.md";
-
-const ENTRY_KEYS: [&str; 18] = [
-    "id",
-    "displayName",
-    "family",
-    "knowledge",
-    "contextWindow",
-    "maxOutputTokens",
-    "input",
-    "output",
-    "reasoning",
-    "toolCall",
-    "structuredOutput",
-    "attachment",
-    "attachmentTypes",
-    "multimodal",
-    "effortLevels",
-    "request",
-    "cost",
-    "aliases",
-];
-
-/// The provider and the checkout one catalog run may touch.
+/// The provider and the models one catalog run may touch.
 #[derive(Clone, Debug)]
 pub struct CatalogScope {
     pub provider_id: String,
-    pub prefix: String,
-    pub root: PathBuf,
+    pub models: Vec<String>,
+    pub entries: Vec<CatalogEntry>,
+    pub catalog_path: PathBuf,
 }
 
 pub struct UpdateModelCatalogTool;
@@ -64,7 +39,7 @@ impl Tool for UpdateModelCatalogTool {
                         "items": {
                             "type": "object",
                             "properties": {
-                                "id": { "type": "string", "description": "Catalog id, `<provider>/<model>`." },
+                                "id": { "type": "string", "description": "Catalog id. It must be one of the model ids of the provider." },
                                 "displayName": { "type": "string" },
                                 "family": { "type": "string" },
                                 "knowledge": { "type": "string" },
@@ -132,44 +107,53 @@ fn apply(args: &Value, ctx: &ToolContext<'_>) -> Result<ToolOutcome, String> {
             "update_model_catalog takes at most {MAX_ENTRIES} models per call."
         ));
     }
-    let root = canonical_root(&scope.root)?;
-    let catalog_path = root.join(CATALOG_RELATIVE);
-    let docs_path = root.join(DOCS_RELATIVE);
-    guard_target(&root, &catalog_path)?;
-    guard_target(&root, &docs_path)?;
-
-    let original = fs::read_to_string(&catalog_path)
-        .map_err(|error| format!("Unable to read `{CATALOG_RELATIVE}`: {error}"))?;
-    if original.len() as u64 > MAX_CATALOG_BYTES {
-        return Err(format!(
-            "`{CATALOG_RELATIVE}` is larger than {MAX_CATALOG_BYTES} bytes."
-        ));
+    let mut entries = read_catalog(&scope.catalog_path)?;
+    let mut added: Vec<String> = Vec::new();
+    let mut updated: Vec<String> = Vec::new();
+    for item in models {
+        let Some(fields) = item.as_object() else {
+            return Err("Every model must be an object.".into());
+        };
+        let raw_id = fields
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        if raw_id.is_empty() {
+            return Err("Every model needs an id.".into());
+        }
+        let Some(model_id) = scope_model(&scope, &raw_id) else {
+            return Err(format!("`{raw_id}` is not a model of this provider."));
+        };
+        let merged = merge_model(&scope, &entries, &model_id, fields)?;
+        match entries
+            .iter()
+            .position(|entry| entry_matches(entry, &model_id))
+        {
+            Some(index) => {
+                entries[index] = merged;
+                updated.push(model_id);
+            }
+            None => {
+                entries.push(merged);
+                added.push(model_id);
+            }
+        }
     }
-    let (merged, added, updated) = apply_patch(&original, models, &scope.prefix)?;
-
-    if let Err(error) = serde_json::from_str::<Vec<CatalogEntry>>(&merged) {
-        return Err(format!("The merged catalog is not valid: {error}"));
-    }
-    write_atomic(&catalog_path, &merged)
-        .map_err(|error| format!("Unable to write `{CATALOG_RELATIVE}`: {error}"))?;
-
-    let today = chrono::Local::now().format("%Y-%m-%d").to_string();
-    let refreshed = refresh_docs(&docs_path, &today)?;
+    entries.sort_by(|left, right| left.id.cmp(&right.id));
+    write_catalog(&scope.catalog_path, &entries)?;
 
     let mut summary = String::new();
     summary.push_str(&format!("status: ok\nprovider: {}\n", scope.provider_id));
     summary.push_str(&format!("added: {}\n", added.join(", ")));
     summary.push_str(&format!("updated: {}\n", updated.join(", ")));
-    summary.push_str(&format!("refreshedOn: {today}\n"));
-    summary.push_str(&format!("docsRefreshed: {refreshed}\n"));
-    summary
-        .push_str("note: The running app still uses the bundled catalog. Rebuild to pick it up.");
-
+    summary.push_str("note: The app reads this catalog now. The models use the new data.");
     Ok(ToolOutcome {
         text: super::toon_doc(&[("result", ToonValue::Block(&summary))]),
         display: ToolDisplay {
             kind: TOOL_KIND_ACTION.to_string(),
-            path: Some(CATALOG_RELATIVE.to_string()),
+            path: Some("catalog.json".to_string()),
             status: Some("ok".into()),
             ..ToolDisplay::default()
         },
@@ -179,192 +163,71 @@ fn apply(args: &Value, ctx: &ToolContext<'_>) -> Result<ToolOutcome, String> {
     })
 }
 
-fn canonical_root(root: &Path) -> Result<PathBuf, String> {
-    let root = dunce::canonicalize(root).map_err(|error| {
-        format!(
-            "Unable to open the source checkout `{}`: {error}",
-            root.display()
-        )
-    })?;
-    let manifest = fs::read_to_string(root.join("src-tauri/Cargo.toml"))
-        .map_err(|error| format!("`src-tauri/Cargo.toml` is missing: {error}"))?;
-    if !manifest.contains("name = \"k-agent\"") {
-        return Err("The source checkout is not a k-agent checkout.".into());
+/// The model id of the provider that matches the given id.
+fn scope_model(scope: &CatalogScope, raw_id: &str) -> Option<String> {
+    if let Some(model) = scope.models.iter().find(|model| same_id(model, raw_id)) {
+        return Some(model.clone());
     }
-    if !root.join("src-tauri/src/catalog.rs").is_file() {
-        return Err("`src-tauri/src/catalog.rs` is missing.".into());
+    // The catalog knows the model under another id. The run may use that id too.
+    for entry in &scope.entries {
+        let known =
+            same_id(&entry.id, raw_id) || entry.aliases.iter().any(|alias| same_id(alias, raw_id));
+        if !known {
+            continue;
+        }
+        if let Some(model) = scope
+            .models
+            .iter()
+            .find(|model| entry_matches(entry, model))
+        {
+            return Some(model.clone());
+        }
     }
-    Ok(root)
+    None
 }
 
-fn guard_target(root: &Path, path: &Path) -> Result<(), String> {
-    for dir in [
-        root.join("src-tauri/catalog"),
-        root.join("src-tauri"),
-        root.join("docs"),
-    ] {
-        if let Ok(meta) = fs::symlink_metadata(&dir) {
-            if meta.file_type().is_symlink() {
-                return Err(format!("`{}` is a symlink.", dir.display()));
-            }
-        }
-    }
-    if let Ok(meta) = fs::symlink_metadata(path) {
-        if meta.file_type().is_symlink() {
-            return Err(format!("`{}` is a symlink.", path.display()));
-        }
-    }
-    if !path.exists() {
-        return Ok(());
-    }
-    let canonical = dunce::canonicalize(path)
-        .map_err(|error| format!("Unable to resolve `{}`: {error}", path.display()))?;
-    if !canonical.starts_with(root) {
-        return Err(format!(
-            "`{}` is outside the source checkout.",
-            path.display()
-        ));
-    }
-    Ok(())
+fn same_id(left: &str, right: &str) -> bool {
+    left.trim().eq_ignore_ascii_case(right.trim())
 }
 
-/// Merge the patch into the catalog text. Only the entries that changed are rewritten.
-fn apply_patch(
-    original: &str,
-    patch: &[Value],
-    prefix: &str,
-) -> Result<(String, Vec<String>, Vec<String>), String> {
-    let elements = array_elements(original);
-    if elements.is_empty() {
-        return Err(format!("`{CATALOG_RELATIVE}` has no entries."));
-    }
-    let mut parts: Vec<String> = Vec::with_capacity(elements.len());
-    let mut ids: Vec<String> = Vec::with_capacity(elements.len());
-    let mut values: Vec<Value> = Vec::with_capacity(elements.len());
-    for span in &elements {
-        let text = &original[span.clone()];
-        let value: Value = serde_json::from_str(text)
-            .map_err(|error| format!("`{CATALOG_RELATIVE}` has a broken entry: {error}"))?;
-        let id = value
-            .get("id")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_string();
-        ids.push(id);
-        values.push(value);
-        parts.push(text.to_string());
-    }
-    let indent = elements
-        .first()
-        .map(|span| line_indent(original, span))
-        .unwrap_or(2);
-    if join_parts(&parts, indent) != original {
-        return Err(format!(
-            "`{CATALOG_RELATIVE}` does not match the catalog format. Nothing was written."
-        ));
-    }
-    let mut added: Vec<String> = Vec::new();
-    let mut updated: Vec<String> = Vec::new();
-    for item in patch {
-        let Some(fields) = item.as_object() else {
-            return Err("Every model must be an object.".into());
-        };
-        let id = fields
-            .get("id")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .trim()
-            .to_string();
-        if id.is_empty() {
-            return Err("Every model needs an id.".into());
-        }
-        if !id.starts_with(&format!("{prefix}/")) {
-            return Err(format!("`{id}` is outside the `{prefix}` provider scope."));
-        }
-        match ids.iter().position(|current| current == &id) {
-            Some(index) => {
-                parts[index] = merge_fields(&parts[index], &values[index], fields)?;
-                updated.push(id);
-            }
-            None => {
-                let entry = new_entry(fields)?;
-                let insert_at = ids
-                    .iter()
-                    .position(|current| current > &id)
-                    .unwrap_or(ids.len());
-                ids.insert(insert_at, id.clone());
-                values.insert(insert_at, Value::Null);
-                parts.insert(insert_at, entry);
-                added.push(id);
-            }
-        }
-    }
-    Ok((join_parts(&parts, indent), added, updated))
+/// An entry belongs to a model when its id or one of its aliases is that model.
+fn entry_matches(entry: &CatalogEntry, model_id: &str) -> bool {
+    same_id(&entry.id, model_id) || entry.aliases.iter().any(|alias| same_id(alias, model_id))
 }
 
-/// Replace the fields of one entry. The text of every other field stays as it was.
-fn merge_fields(
-    entry: &str,
-    current: &Value,
+/// Merge the patch onto the entry the catalog holds for the model.
+fn merge_model(
+    scope: &CatalogScope,
+    entries: &[CatalogEntry],
+    model_id: &str,
     fields: &Map<String, Value>,
-) -> Result<String, String> {
-    let spans = object_fields(entry);
-    let indent = spans
-        .first()
-        .map(|(_, span)| line_indent(entry, span))
-        .unwrap_or(4);
-    let mut replacements: Vec<(Range<usize>, String)> = Vec::new();
-    let mut insertions: Vec<(String, String)> = Vec::new();
-    for (key, value) in fields {
-        if key == "id" {
-            continue;
-        }
-        let value = if key == "aliases" {
-            merge_aliases(current.get("aliases"), value)
-        } else {
-            value.clone()
-        };
-        match spans.iter().find(|(name, _)| name == key) {
-            Some((_, span)) => replacements.push((span.clone(), render_value(&value, indent))),
-            None => insertions.push((key.clone(), render_value(&value, indent))),
+) -> Result<CatalogEntry, String> {
+    let base = entries
+        .iter()
+        .find(|entry| entry_matches(entry, model_id))
+        .or_else(|| {
+            scope
+                .entries
+                .iter()
+                .find(|entry| entry_matches(entry, model_id))
+        });
+    let mut merged = match base {
+        Some(base) => merge_entry(base, fields)?,
+        None => new_entry(model_id, fields)?,
+    };
+    if let Some(base) = base {
+        if !same_id(&base.id, model_id)
+            && !merged.aliases.iter().any(|alias| same_id(alias, &base.id))
+        {
+            merged.aliases.push(base.id.clone());
         }
     }
-    let mut out = entry.to_string();
-    replacements.sort_by_key(|(span, _)| std::cmp::Reverse(span.start));
-    for (span, text) in replacements {
-        out.replace_range(span, &text);
-    }
-    if !insertions.is_empty() {
-        let mut addition = String::new();
-        for (key, text) in insertions {
-            addition.push_str(&" ".repeat(indent));
-            addition.push_str(&render_key(&key));
-            addition.push_str(": ");
-            addition.push_str(&text);
-            addition.push_str(",\n");
-        }
-        let insert_at = entry.find('\n').map(|index| index + 1).unwrap_or(1);
-        out.insert_str(insert_at, &addition);
-    }
-    Ok(out)
+    merged.id = model_id.to_string();
+    Ok(merged)
 }
 
-fn merge_aliases(existing: Option<&Value>, incoming: &Value) -> Value {
-    let mut aliases: Vec<Value> = Vec::new();
-    for source in [existing, Some(incoming)] {
-        let Some(Value::Array(items)) = source else {
-            continue;
-        };
-        for item in items {
-            if !aliases.contains(item) {
-                aliases.push(item.clone());
-            }
-        }
-    }
-    Value::Array(aliases)
-}
-
-fn new_entry(fields: &Map<String, Value>) -> Result<String, String> {
+/// Build an entry for a model the catalog does not know yet.
+fn new_entry(model_id: &str, fields: &Map<String, Value>) -> Result<CatalogEntry, String> {
     let request = fields.get("request").and_then(Value::as_object);
     let has_request = request
         .map(|spec| spec.contains_key("known") && spec.contains_key("native"))
@@ -372,313 +235,115 @@ fn new_entry(fields: &Map<String, Value>) -> Result<String, String> {
     if !has_request {
         return Err("A new model needs a `request` object with `known` and `native`.".into());
     }
-    let mut entry = Map::new();
-    for key in ENTRY_KEYS {
-        if let Some(value) = fields.get(key) {
-            entry.insert(key.to_string(), value.clone());
-        }
-    }
-    for (key, value) in fields {
-        if !entry.contains_key(key) {
-            entry.insert(key.clone(), value.clone());
-        }
-    }
-    let value = Value::Object(entry);
-    serde_json::from_value::<CatalogEntry>(value.clone())
-        .map_err(|error| format!("The new entry is not a valid catalog entry: {error}"))?;
-    Ok(render_value(&value, 2))
+    let mut map = fields.clone();
+    map.insert("id".to_string(), Value::String(model_id.to_string()));
+    serde_json::from_value::<CatalogEntry>(Value::Object(map))
+        .map_err(|error| format!("The new entry is not a valid catalog entry: {error}"))
 }
 
-fn refresh_docs(path: &Path, today: &str) -> Result<bool, String> {
-    if !path.exists() {
-        return Ok(false);
+fn read_catalog(path: &Path) -> Result<Vec<CatalogEntry>, String> {
+    if !path.is_file() {
+        return Ok(Vec::new());
     }
-    let text = fs::read_to_string(path)
-        .map_err(|error| format!("Unable to read `{}`: {error}", path.display()))?;
-    let trailing_newline = text.ends_with('\n');
-    let mut changed = false;
-    let mut out: Vec<String> = Vec::new();
-    for line in text.lines() {
-        if line.starts_with("Refreshed on ") {
-            out.push(format!("Refreshed on {today}"));
-            changed = true;
-            continue;
-        }
-        out.push(line.to_string());
+    let raw = fs::read_to_string(path)
+        .map_err(|error| format!("Unable to read the user catalog: {error}"))?;
+    if raw.trim().is_empty() {
+        return Ok(Vec::new());
     }
-    if !changed {
-        return Err("`docs/model-catalog.md` has no `Refreshed on` line.".into());
-    }
-    let mut updated = out.join("\n");
-    if trailing_newline {
-        updated.push('\n');
-    }
-    write_atomic(path, &updated)
-        .map_err(|error| format!("Unable to write `{}`: {error}", path.display()))?;
-    Ok(true)
+    serde_json::from_str(&raw).map_err(|error| format!("The user catalog is not valid: {error}"))
 }
 
-fn join_parts(parts: &[String], indent: usize) -> String {
-    let pad = " ".repeat(indent);
-    let mut out = String::from("[\n");
-    for (index, part) in parts.iter().enumerate() {
-        if index > 0 {
-            out.push_str(",\n");
-        }
-        out.push_str(&pad);
-        out.push_str(part);
+fn write_catalog(path: &Path, entries: &[CatalogEntry]) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|error| format!("Unable to create the catalog folder: {error}"))?;
     }
-    out.push_str("\n]\n");
-    out
-}
-
-fn line_indent(text: &str, span: &Range<usize>) -> usize {
-    let line_start = text[..span.start]
-        .rfind('\n')
-        .map(|index| index + 1)
-        .unwrap_or(0);
-    text[line_start..span.start]
-        .chars()
-        .take_while(|character| *character == ' ')
-        .count()
-}
-
-fn render_value(value: &Value, indent: usize) -> String {
-    match value {
-        Value::Array(items) => {
-            let parts: Vec<String> = items
-                .iter()
-                .map(|item| render_value(item, indent))
-                .collect();
-            format!("[{}]", parts.join(", "))
-        }
-        Value::Object(map) => {
-            if map.is_empty() {
-                return "{}".to_string();
-            }
-            let pad = " ".repeat(indent + 2);
-            let mut out = String::from("{\n");
-            for (index, (key, item)) in map.iter().enumerate() {
-                if index > 0 {
-                    out.push_str(",\n");
-                }
-                out.push_str(&pad);
-                out.push_str(&render_key(key));
-                out.push_str(": ");
-                out.push_str(&render_value(item, indent + 2));
-            }
-            out.push('\n');
-            out.push_str(&" ".repeat(indent));
-            out.push('}');
-            out
-        }
-        other => other.to_string(),
-    }
-}
-
-fn render_key(key: &str) -> String {
-    serde_json::to_string(key).unwrap_or_else(|_| format!("\"{key}\""))
-}
-
-fn skip_whitespace(bytes: &[u8], index: &mut usize) {
-    while *index < bytes.len() && matches!(bytes[*index], b' ' | b'\n' | b'\t' | b'\r') {
-        *index += 1;
-    }
-}
-
-fn skip_value(bytes: &[u8], index: &mut usize) {
-    match bytes.get(*index) {
-        Some(b'"') => {
-            *index += 1;
-            while *index < bytes.len() {
-                match bytes[*index] {
-                    b'\\' => *index += 1,
-                    b'"' => {
-                        *index += 1;
-                        return;
-                    }
-                    _ => {}
-                }
-                *index += 1;
-            }
-        }
-        Some(b'{') | Some(b'[') => {
-            let mut depth = 0usize;
-            while *index < bytes.len() {
-                match bytes[*index] {
-                    b'"' => {
-                        skip_value(bytes, index);
-                        continue;
-                    }
-                    b'{' | b'[' => depth += 1,
-                    b'}' | b']' => {
-                        depth -= 1;
-                        if depth == 0 {
-                            *index += 1;
-                            return;
-                        }
-                    }
-                    _ => {}
-                }
-                *index += 1;
-            }
-        }
-        _ => {
-            while *index < bytes.len()
-                && !matches!(
-                    bytes[*index],
-                    b',' | b'}' | b']' | b' ' | b'\n' | b'\t' | b'\r'
-                )
-            {
-                *index += 1;
-            }
-        }
-    }
-}
-
-/// The spans of the elements of the top level array.
-fn array_elements(text: &str) -> Vec<Range<usize>> {
-    let bytes = text.as_bytes();
-    let mut out: Vec<Range<usize>> = Vec::new();
-    let Some(open) = text.find('[') else {
-        return out;
-    };
-    let mut index = open + 1;
-    loop {
-        skip_whitespace(bytes, &mut index);
-        if index >= bytes.len() || bytes[index] == b']' {
-            break;
-        }
-        if bytes[index] == b',' {
-            index += 1;
-            continue;
-        }
-        let start = index;
-        skip_value(bytes, &mut index);
-        if index == start {
-            break;
-        }
-        out.push(start..index);
-        skip_whitespace(bytes, &mut index);
-        if index < bytes.len() && bytes[index] == b',' {
-            index += 1;
-        }
-    }
-    out
-}
-
-/// The fields of one JSON object with the span of every value.
-fn object_fields(text: &str) -> Vec<(String, Range<usize>)> {
-    let bytes = text.as_bytes();
-    let mut out: Vec<(String, Range<usize>)> = Vec::new();
-    let Some(open) = text.find('{') else {
-        return out;
-    };
-    let mut index = open + 1;
-    loop {
-        skip_whitespace(bytes, &mut index);
-        if index >= bytes.len() || bytes[index] == b'}' {
-            break;
-        }
-        if bytes[index] == b',' {
-            index += 1;
-            continue;
-        }
-        let key_start = index;
-        if bytes[index] == b'"' {
-            skip_value(bytes, &mut index);
-        } else {
-            while index < bytes.len() && bytes[index] != b':' {
-                index += 1;
-            }
-        }
-        let key = text[key_start..index].trim_matches('"').to_string();
-        skip_whitespace(bytes, &mut index);
-        if index < bytes.len() && bytes[index] == b':' {
-            index += 1;
-        }
-        skip_whitespace(bytes, &mut index);
-        let value_start = index;
-        skip_value(bytes, &mut index);
-        out.push((key, value_start..index));
-        skip_whitespace(bytes, &mut index);
-        if index < bytes.len() && bytes[index] == b',' {
-            index += 1;
-        }
-    }
-    out
+    let json = serde_json::to_string_pretty(entries).map_err(|error| error.to_string())?;
+    write_atomic(path, &json).map_err(|error| format!("Unable to write the user catalog: {error}"))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn element_texts(text: &str) -> Vec<String> {
-        array_elements(text)
-            .into_iter()
-            .map(|span| text[span].to_string())
-            .collect()
+    fn scope() -> CatalogScope {
+        CatalogScope {
+            provider_id: "z.ai".to_string(),
+            models: vec!["glm-4.6".to_string(), "glm-5.4".to_string()],
+            entries: vec![CatalogEntry {
+                id: "z-ai/glm-4.6".to_string(),
+                display_name: None,
+                family: None,
+                knowledge: None,
+                context_window: Some(204800),
+                max_output_tokens: None,
+                input: Vec::new(),
+                output: Vec::new(),
+                reasoning: false,
+                tool_call: false,
+                structured_output: false,
+                attachment: false,
+                attachment_types: Vec::new(),
+                multimodal: false,
+                effort_levels: Vec::new(),
+                request: None,
+                cost: None,
+                aliases: vec!["glm-4.6".to_string()],
+            }],
+            catalog_path: PathBuf::from("/tmp/does-not-matter.json"),
+        }
+    }
+
+    fn patch(id: &str) -> Map<String, Value> {
+        let mut fields = Map::new();
+        fields.insert("id".to_string(), Value::String(id.to_string()));
+        fields
     }
 
     #[test]
-    fn bundled_catalog_keeps_its_format() {
-        let text = include_str!("../../catalog/models.json");
-        let parts = element_texts(text);
-        assert_eq!(parts.len(), 2503);
-        assert_eq!(join_parts(&parts, 2), text);
+    fn an_id_outside_the_provider_is_refused() {
+        let scope = scope();
+        assert!(scope_model(&scope, "gpt-5").is_none());
+        assert_eq!(scope_model(&scope, "GLM-4.6").as_deref(), Some("glm-4.6"));
     }
 
     #[test]
-    fn one_changed_field_leaves_every_other_entry_alone() {
-        let text = include_str!("../../catalog/models.json");
-        let patch = vec![json!({
-            "id": "anthropic/claude-3-haiku",
-            "contextWindow": 200001
-        })];
-        let (out, added, updated) = apply_patch(text, &patch, "anthropic").unwrap();
-        assert!(added.is_empty());
-        assert_eq!(updated, vec!["anthropic/claude-3-haiku".to_string()]);
-        let before = element_texts(text);
-        let after = element_texts(&out);
-        assert_eq!(before.len(), after.len());
-        let changed = before
-            .iter()
-            .zip(after.iter())
-            .filter(|(left, right)| left != right)
-            .count();
-        assert_eq!(changed, 1);
-        assert!(after
-            .iter()
-            .any(|entry| entry.contains("\"contextWindow\": 200001")));
+    fn the_id_the_catalog_knows_is_accepted() {
+        let scope = scope();
+        assert_eq!(
+            scope_model(&scope, "z-ai/glm-4.6").as_deref(),
+            Some("glm-4.6")
+        );
     }
 
     #[test]
-    fn a_new_entry_lands_in_id_order() {
-        let text = "[\n  {\n    \"id\": \"openai/gpt-5\"\n  }\n]\n";
-        let patch = vec![json!({
-            "id": "openai/gpt-4",
-            "request": { "known": true, "native": ["openai"] }
-        })];
-        let (out, added, updated) = apply_patch(text, &patch, "openai").unwrap();
-        assert_eq!(added, vec!["openai/gpt-4".to_string()]);
-        assert!(updated.is_empty());
-        let ids: Vec<String> = element_texts(&out)
-            .iter()
-            .map(|entry| {
-                serde_json::from_str::<Value>(entry).unwrap()["id"]
-                    .as_str()
-                    .unwrap()
-                    .to_string()
-            })
-            .collect();
-        assert_eq!(ids, vec!["openai/gpt-4", "openai/gpt-5"]);
+    fn a_patch_lands_on_the_entry_the_catalog_holds() {
+        let scope = scope();
+        let mut fields = patch("glm-4.6");
+        fields.insert("contextWindow".to_string(), json!(131072));
+        let merged = merge_model(&scope, &[], "glm-4.6", &fields).unwrap();
+        assert_eq!(merged.id, "glm-4.6");
+        assert_eq!(merged.context_window, Some(131072));
+        assert!(merged.aliases.iter().any(|alias| alias == "z-ai/glm-4.6"));
     }
 
     #[test]
-    fn a_model_outside_the_scope_is_refused() {
-        let text = "[\n  {\n    \"id\": \"openai/gpt-5\"\n  }\n]\n";
-        let patch = vec![json!({ "id": "anthropic/claude-3-haiku" })];
-        let error = apply_patch(text, &patch, "openai").unwrap_err();
-        assert!(error.contains("outside"));
+    fn a_new_model_needs_a_wire_contract() {
+        let scope = scope();
+        let error = merge_model(&scope, &[], "glm-5.4", &patch("glm-5.4")).unwrap_err();
+        assert!(error.contains("request"));
+    }
+
+    #[test]
+    fn a_new_model_with_a_wire_contract_is_built() {
+        let scope = scope();
+        let mut fields = patch("glm-5.4");
+        fields.insert(
+            "request".to_string(),
+            json!({ "known": false, "native": ["openai"] }),
+        );
+        let merged = merge_model(&scope, &[], "glm-5.4", &fields).unwrap();
+        assert_eq!(merged.id, "glm-5.4");
+        assert!(merged.request.is_some());
     }
 }

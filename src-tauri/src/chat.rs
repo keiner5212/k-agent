@@ -3677,7 +3677,7 @@ pub struct CatalogUpdateInput {
 #[serde(rename_all = "camelCase")]
 pub struct CatalogUpdateResult {
     pub provider_id: String,
-    pub prefix: String,
+    pub models: Vec<String>,
     pub summary: String,
 }
 
@@ -3712,23 +3712,32 @@ async fn run_catalog_update_inner(
         .find(|provider| provider.id == input.provider_id)
         .cloned()
         .ok_or_else(|| ChatError::ProviderNotFound(input.provider_id.clone()))?;
-    let prefix = crate::catalog_agent::catalog_prefix(&provider).ok_or_else(|| {
-        ChatError::Catalog(
-            "No catalog entry matches this provider. Add its models to the catalog first.".into(),
-        )
-    })?;
-    let root = crate::catalog_agent::source_root().map_err(ChatError::Catalog)?;
-    let entries = crate::catalog_agent::current_entries(&prefix);
-    let system = crate::catalog_agent::system_prompt(&provider, &prefix, &entries);
-    let prompt = crate::catalog_agent::user_prompt(&provider, &prefix);
+    let offered = crate::providers::provider_model_ids(&provider).await;
+    let models = crate::catalog_agent::scope_models(&provider, &offered);
+    if models.is_empty() {
+        return Err(ChatError::Catalog(
+            "This provider has no model to update.".into(),
+        ));
+    }
+    let catalog = crate::catalog::load(app).await;
+    let entries = crate::catalog_agent::scope_entries(&models, &catalog);
+    let catalog_path = crate::catalog::user_catalog_path(app).map_err(ChatError::Catalog)?;
+    let known = crate::catalog::read_user_catalog(app)
+        .await
+        .iter()
+        .map(|entry| entry.id.clone())
+        .collect::<Vec<String>>();
+    let system = crate::catalog_agent::system_prompt(&provider, &models, &entries);
+    let prompt = crate::catalog_agent::user_prompt(&provider, &models);
     let (chat_provider, model) =
         load_provider_model(app, &input.model_provider_id, &input.model_id).await?;
     crate::tools::set_catalog_scope(
         &input.run_id,
         crate::tools::CatalogScope {
             provider_id: provider.id.clone(),
-            prefix: prefix.clone(),
-            root,
+            models: models.clone(),
+            entries,
+            catalog_path,
         },
     );
     let tool_names = vec![
@@ -3783,11 +3792,39 @@ async fn run_catalog_update_inner(
         },
         output = &mut send_fut => output?,
     };
+    sync_catalog_models(app, &provider, &known).await;
     Ok(CatalogUpdateResult {
         provider_id: provider.id,
-        prefix,
+        models,
         summary: output.content,
     })
+}
+
+/// Give the provider the models the run wrote, so a new model shows up in the picker.
+async fn sync_catalog_models(app: &AppHandle, provider: &Provider, known: &[String]) {
+    let mut ids: Vec<String> = provider
+        .models
+        .iter()
+        .map(|model| model.id.clone())
+        .collect();
+    for entry in crate::catalog::read_user_catalog(app).await {
+        if known
+            .iter()
+            .any(|current| current.eq_ignore_ascii_case(&entry.id))
+        {
+            continue;
+        }
+        if ids
+            .iter()
+            .any(|current| current.eq_ignore_ascii_case(&entry.id))
+        {
+            continue;
+        }
+        ids.push(entry.id);
+    }
+    if let Err(error) = crate::providers::sync_models(app, provider, &ids).await {
+        eprintln!("[catalog] the provider models were not refreshed: {error}");
+    }
 }
 
 async fn load_provider_model(

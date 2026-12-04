@@ -125,6 +125,7 @@ App data dir:
 - `providers.json` (no API keys)
 - `<name>/mcp.json` global MCP servers. One directory per server. No env vars or headers. `skills`, `agents`, and `cache` are reserved names. A legacy `mcp-servers.json` list is migrated on load.
 - `models-dev-cache.json` (24h TTL)
+- `catalog.json` user catalog. The catalog update of a provider writes it. Read on top of the bundled catalog.
 - `skills/` global skills. Created on first global skill create.
 - `agents/` session agents (OpenCode-style personas: `{name}/persona.md`). Not AGENTS.md. Created on first global agent create.
 - `AGENTS.md` optional global instruction file. List never creates it. Create/edit/delete from Settings.
@@ -134,7 +135,9 @@ Workspace `{workspace}/.k-agent/<name>/mcp.json`: workspace MCP servers. Created
 Session agents live in `~/.k-agent/agents/` only. Builtin agents are app-defined.
 Workspace instruction file: first existing file at the workspace root wins, in order `AGENTS.md`, `agents.md`, `CLAUDE.md`, `CONTEXT.md`. Only that one file is loaded. List never creates it. Create and edit from Settings write `AGENTS.md` or an existing `agents.md`, and do not modify `CLAUDE.md` or `CONTEXT.md`. Delete removes only the owned file. Session agents are not stored as AGENTS.md.
 
-Bundled catalog: `include_str` + parse once (`OnceLock`). Remote overlay, then bundled overlay. User-edited / custom models are not overwritten. `language-servers.json` follows the same pattern; LSP install/uninstall lives in `src-tauri/src/lsp.rs` and the UI panel is `src/features/lsps/LspsPanel.tsx`.
+Catalog: bundled `include_str` + parse once (`OnceLock`). Order: bundled entries, then the remote overlay from models.dev, then the user catalog in `~/.k-agent/catalog.json`. The user catalog wins. `language-servers.json` follows the same pattern; LSP install/uninstall lives in `src-tauri/src/lsp.rs` and the UI panel is `src/features/lsps/LspsPanel.tsx`.
+
+Catalog update: the button in the providers table runs the app generation model over the official docs of one provider. The scope is the model list of that provider, not a vendor prefix, so a provider the catalog does not know yet works. The tool `update_model_catalog` writes the user catalog; the run then refreshes the models of the provider so a new model shows up in the picker.
 
 ## Session schema migration
 

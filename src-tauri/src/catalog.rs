@@ -4,11 +4,13 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 use tauri::AppHandle;
 
 use crate::providers::{derive_attachment_types, ModelCost, ModelInfo};
 
 const CACHE_FILE: &str = "models-dev-cache.json";
+const USER_CATALOG_FILE: &str = "catalog.json";
 const MODELS_DEV_URL: &str = "https://models.dev/api.json";
 const CACHE_TTL_SECS: i64 = 86_400;
 const FETCH_TIMEOUT: Duration = Duration::from_secs(12);
@@ -327,7 +329,63 @@ pub async fn load(app: &AppHandle) -> Catalog {
     if let Ok(entries) = load_remote_or_cache(app).await {
         catalog.overlay_fresh_metadata(&entries);
     }
+    catalog.extend(read_user_catalog(app).await);
     catalog
+}
+
+/// The catalog file the user owns. The catalog update writes it.
+pub fn user_catalog_path(app: &AppHandle) -> Result<PathBuf, String> {
+    crate::paths::config_file(app, USER_CATALOG_FILE)
+}
+
+/// The entries the user added or changed. They win over the bundled catalog.
+pub async fn read_user_catalog(app: &AppHandle) -> Vec<CatalogEntry> {
+    let Ok(path) = user_catalog_path(app) else {
+        return Vec::new();
+    };
+    let Ok(raw) = tokio::fs::read_to_string(&path).await else {
+        return Vec::new();
+    };
+    serde_json::from_str(&raw).unwrap_or_default()
+}
+
+/// Merge the fields of a patch into an entry. The patch wins, an alias is never dropped.
+pub fn merge_entry(
+    base: &CatalogEntry,
+    patch: &Map<String, Value>,
+) -> Result<CatalogEntry, String> {
+    let mut map = serde_json::to_value(base)
+        .map_err(|error| error.to_string())?
+        .as_object()
+        .cloned()
+        .unwrap_or_default();
+    for (key, value) in patch {
+        if key == "id" {
+            continue;
+        }
+        if key == "aliases" {
+            map.insert(
+                "aliases".to_string(),
+                Value::Array(merged_aliases(&base.aliases, value)),
+            );
+            continue;
+        }
+        map.insert(key.clone(), value.clone());
+    }
+    serde_json::from_value(Value::Object(map)).map_err(|error| error.to_string())
+}
+
+fn merged_aliases(base: &[String], incoming: &Value) -> Vec<Value> {
+    let mut aliases = base.to_vec();
+    if let Some(items) = incoming.as_array() {
+        for item in items {
+            let Some(alias) = item.as_str() else { continue };
+            if !aliases.iter().any(|current| current == alias) {
+                aliases.push(alias.to_string());
+            }
+        }
+    }
+    aliases.into_iter().map(Value::String).collect()
 }
 
 impl Catalog {
@@ -393,15 +451,6 @@ pub fn bundled_lookup(model_id: &str) -> Option<&'static CatalogEntry> {
             catalog
         })
         .lookup(model_id)
-}
-
-pub fn bundled_entries_for_prefix(prefix: &str) -> Vec<CatalogEntry> {
-    let start = format!("{prefix}/");
-    bundled_entries()
-        .iter()
-        .filter(|entry| entry.id.starts_with(&start))
-        .cloned()
-        .collect()
 }
 
 fn cache_path(app: &AppHandle) -> Option<PathBuf> {

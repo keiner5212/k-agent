@@ -1,8 +1,6 @@
-use std::path::PathBuf;
-
 use serde_json::{json, Value};
 
-use crate::catalog::CatalogEntry;
+use crate::catalog::{Catalog, CatalogEntry};
 use crate::providers::Provider;
 
 const ROLE: &str = "\
@@ -15,7 +13,8 @@ Update the model catalog of the provider named below from its official docs.
 
 Follow all rules in <rules>
 Use the <sources> so you know which pages to open.
-The <catalog> holds the entries this provider has in the catalog right now.
+The <models> holds the model ids this provider uses. Every entry you send uses one of them.
+The <catalog> holds the entries these models have in the catalog right now.
 Your output must be:
 - One call to update_model_catalog with every entry you add or change
 - A short report of the ids you added, the ids you changed with the fields you changed, and \
@@ -39,52 +38,48 @@ A saved provider model may still use it.
 - Change nothing that the official page does not state.
 - Send only the fields that changed for an entry that already exists, and every field for a new \
 entry.
-- Every id starts with the provider prefix. The tool merges by id, never deletes, and refuses an \
-id outside the prefix.
+- Every id must be one of the model ids in <models>. Use the id from <models>, even when the \
+catalog shows that model under another id. The tool refuses any other id.
 - Never edit a file yourself. You have no other tools.
 </rules>";
 
-/// The catalog ids of one provider share a prefix, for example `anthropic`.
-pub fn catalog_prefix(provider: &Provider) -> Option<String> {
-    let mut counts: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
-    for model in &provider.models {
-        let Some(entry) = crate::catalog::bundled_lookup(&model.id) else {
+/// The models the run may write: the ones the provider offers and the ones the user already has.
+pub fn scope_models(provider: &Provider, offered: &[String]) -> Vec<String> {
+    let mut models: Vec<String> = Vec::new();
+    let candidates = provider
+        .models
+        .iter()
+        .map(|model| model.id.clone())
+        .chain(offered.iter().cloned());
+    for candidate in candidates {
+        let id = candidate.trim().to_string();
+        if id.is_empty() {
             continue;
-        };
-        let Some((prefix, _)) = entry.id.split_once('/') else {
+        }
+        if models
+            .iter()
+            .any(|current| current.eq_ignore_ascii_case(&id))
+        {
             continue;
-        };
-        *counts.entry(prefix.to_string()).or_insert(0) += 1;
+        }
+        models.push(id);
     }
-    if let Some((prefix, _)) = counts.into_iter().max_by_key(|(_, count)| *count) {
-        return Some(prefix);
-    }
-    let vendor = vendor_prefix(&provider.base_url)?;
-    if crate::catalog::bundled_entries_for_prefix(&vendor).is_empty() {
-        return None;
-    }
-    Some(vendor)
+    models
 }
 
-/// The catalog prefix of a known vendor host.
-fn vendor_prefix(base_url: &str) -> Option<String> {
-    let host = host_of(base_url)?;
-    let vendor = match host.as_str() {
-        "api.openai.com" => "openai",
-        "api.anthropic.com" => "anthropic",
-        "generativelanguage.googleapis.com" => "google",
-        "api.deepseek.com" => "deepseek",
-        "api.mistral.ai" => "mistralai",
-        "api.x.ai" => "x-ai",
-        "api.groq.com" => "groq",
-        "api.minimax.io" | "api.minimax.chat" => "minimax",
-        _ => return None,
-    };
-    Some(vendor.to_string())
-}
-
-pub fn current_entries(prefix: &str) -> Vec<CatalogEntry> {
-    crate::catalog::bundled_entries_for_prefix(prefix)
+/// The catalog entries of the scope models.
+pub fn scope_entries(models: &[String], catalog: &Catalog) -> Vec<CatalogEntry> {
+    let mut entries: Vec<CatalogEntry> = Vec::new();
+    for model in models {
+        let Some(entry) = catalog.lookup(model) else {
+            continue;
+        };
+        if entries.iter().any(|current| current.id == entry.id) {
+            continue;
+        }
+        entries.push(entry.clone());
+    }
+    entries
 }
 
 fn entry_summary(entry: &CatalogEntry) -> Value {
@@ -146,11 +141,15 @@ fn docs_urls(provider: &Provider) -> Vec<&'static str> {
         Some("api.minimax.io") | Some("api.minimax.chat") => {
             vec!["https://platform.minimax.io/docs/guides/models-intro"]
         }
+        Some("api.z.ai") => vec![
+            "https://docs.z.ai/guides/overview/overview",
+            "https://docs.z.ai/guides/overview/pricing",
+        ],
         _ => Vec::new(),
     }
 }
 
-pub fn system_prompt(provider: &Provider, prefix: &str, entries: &[CatalogEntry]) -> String {
+pub fn system_prompt(provider: &Provider, models: &[String], entries: &[CatalogEntry]) -> String {
     let mut out = String::from(ROLE);
     out.push_str("\n\n");
     out.push_str(TASK);
@@ -168,9 +167,13 @@ pub fn system_prompt(provider: &Provider, prefix: &str, entries: &[CatalogEntry]
             out.push_str(&format!("- {url}\n"));
         }
     }
-    out.push_str("</sources>\n\n<catalog>\n");
+    out.push_str("</sources>\n\n<models>\n");
+    for model in models {
+        out.push_str(&format!("- {model}\n"));
+    }
+    out.push_str("</models>\n\n<catalog>\n");
     if entries.is_empty() {
-        out.push_str("The catalog has no entry for this provider yet.\n");
+        out.push_str("The catalog has no entry for these models yet.\n");
     } else {
         let summary: Vec<Value> = entries.iter().map(entry_summary).collect();
         let json = serde_json::to_string_pretty(&Value::Array(summary)).unwrap_or_default();
@@ -179,41 +182,18 @@ pub fn system_prompt(provider: &Provider, prefix: &str, entries: &[CatalogEntry]
     }
     out.push_str("</catalog>\n\n");
     out.push_str(&format!(
-        "Update the model catalog of the provider {} ({}). Every id starts with {prefix}/.\n",
+        "Update the model catalog of the provider {} ({}). Every id must be one of the model ids \
+         in <models>.\n",
         provider.name, provider.id
     ));
     out
 }
 
-pub fn user_prompt(provider: &Provider, prefix: &str) -> String {
+pub fn user_prompt(provider: &Provider, models: &[String]) -> String {
     format!(
-        "The provider is {} ({}). Every catalog id starts with {prefix}/.",
-        provider.name, provider.id
+        "The provider is {} ({}). Every catalog id must be one of these model ids: {}",
+        provider.name,
+        provider.id,
+        models.join(", ")
     )
-}
-
-/// The k-agent checkout the catalog updater may write to.
-pub fn source_root() -> Result<PathBuf, String> {
-    let mut roots: Vec<PathBuf> = Vec::new();
-    if let Ok(cwd) = std::env::current_dir() {
-        roots.push(cwd);
-    }
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            roots.push(dir.to_path_buf());
-        }
-    }
-    for root in roots {
-        let mut cursor: &std::path::Path = root.as_path();
-        for _ in 0..8 {
-            if cursor.join("src-tauri/catalog/models.json").is_file() {
-                return Ok(cursor.to_path_buf());
-            }
-            match cursor.parent() {
-                Some(parent) => cursor = parent,
-                None => break,
-            }
-        }
-    }
-    Err("Run the app from the k-agent checkout.".into())
 }
