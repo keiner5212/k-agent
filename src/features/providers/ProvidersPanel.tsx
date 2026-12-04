@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Database, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { GlassButton } from "@/components/GlassButton";
 import { IconButton } from "@/components/IconButton";
 import { Table, type TableColumn } from "@/components/Table";
 import { highlightMatch } from "@/lib/highlight";
 import { formatProviderError } from "@/lib/provider-error";
 import { useProvidersStore } from "@/lib/providers";
+import { useCatalogUpdate } from "@/lib/use-catalog-update";
 import type { ModelInfo, Provider, ProviderErrorPayload } from "@/types/providers";
 import { DeleteProviderDialog } from "./DeleteProviderDialog";
+import { CatalogUpdateDialog } from "./CatalogUpdateDialog";
 import { ModelFormDialog } from "./ModelFormDialog";
 import { ProviderFormDialog } from "./ProviderFormDialog";
 import { ProviderModelsDialog } from "./ProviderModelsDialog";
@@ -68,6 +70,20 @@ export const ProvidersPanel = ({ query }: ProvidersPanelProps): ReactNode => {
   const [modelsTargetId, setModelsTargetId] = useState<string | null>(null);
   const [modelEditor, setModelEditor] = useState<ModelEditorState | null>(null);
   const [refreshingId, setRefreshingId] = useState<string | null>(null);
+  const [catalogTarget, setCatalogTarget] = useState<Provider | null>(null);
+  const {
+    run: catalogRun,
+    start: startCatalogUpdate,
+    cancel: cancelCatalogUpdate,
+  } = useCatalogUpdate();
+  const catalogRunning = catalogRun.running;
+  const startCatalog = useCallback(
+    (provider: Provider) => {
+      setCatalogTarget(provider);
+      void startCatalogUpdate(provider.id);
+    },
+    [startCatalogUpdate],
+  );
 
   useEffect(() => {
     void load();
@@ -151,6 +167,13 @@ export const ProvidersPanel = ({ query }: ProvidersPanelProps): ReactNode => {
                 className={refreshingId === provider.id ? "spin" : undefined}
               />
             </IconButton>
+            <IconButton
+              label={t("providers.actions.updateCatalog")}
+              onClick={() => startCatalog(provider)}
+              disabled={catalogRunning}
+            >
+              <Database size={12} strokeWidth={1.5} />
+            </IconButton>
             <IconButton label={t("providers.actions.edit")} onClick={() => setEditTarget(provider)}>
               <Pencil size={12} strokeWidth={1.5} />
             </IconButton>
@@ -164,7 +187,7 @@ export const ProvidersPanel = ({ query }: ProvidersPanelProps): ReactNode => {
         ),
       },
     ],
-    [query, refresh, refreshingId, t],
+    [catalogRunning, query, refresh, refreshingId, startCatalog, t],
   );
 
   return (
@@ -239,6 +262,18 @@ export const ProvidersPanel = ({ query }: ProvidersPanelProps): ReactNode => {
           await load();
           return undefined;
         }}
+      />
+
+      <CatalogUpdateDialog
+        provider={catalogTarget}
+        run={catalogRun}
+        onRun={() => {
+          if (catalogTarget) void startCatalogUpdate(catalogTarget.id);
+        }}
+        onCancel={() => {
+          void cancelCatalogUpdate();
+        }}
+        onClose={() => setCatalogTarget(null)}
       />
 
       <ProviderModelsDialog

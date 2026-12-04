@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
-use super::super::ask_user::{ask_user_wait, AskUserOption, AskUserQuestion};
+use super::super::ask_user::{ask_user_wait, AskKind, AskUserOption, AskUserQuestion};
 use super::super::{action_error, context_error, ToolContext, ToolOutcome};
 
 thread_local! {
@@ -96,6 +96,9 @@ fn session_granted(ctx: &ToolContext<'_>) -> bool {
     if ctx.outside_workspace_allowed {
         return true;
     }
+    if super::super::chat_allow_all(ctx.session_id.as_deref()) {
+        return true;
+    }
     session_id_granted(ctx.session_id.as_deref())
 }
 
@@ -177,7 +180,7 @@ async fn ask_choice(
         allow_free_text: false,
     }];
     let call_id = format!("{id}::{}", ctx.call_id);
-    let answer = ask_user_wait(ctx, &call_id, &questions, "", "").await;
+    let answer = ask_user_wait(ctx, &call_id, &questions, "", "", AskKind::Question).await;
     let entry = answer.iter().find(|entry| entry.question_id == id);
     let Some(entry) = entry else {
         return OutsideChoice::Deny;

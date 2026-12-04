@@ -24,8 +24,8 @@ use k_agent_lib::tools::{
     execute, ToolContext, APPLY_PATCH_TOOL_NAME, ASK_USER_TOOL_NAME, BACKGROUND_TOOL_NAME,
     BASH_TOOL_NAME, CREATE_FOLDER_TOOL_NAME, DELETE_TOOL_NAME, DIAGRAM_TOOL_NAME, EDIT_TOOL_NAME,
     FETCH_URL_TOOL_NAME, GLOB_TOOL_NAME, GREP_TOOL_NAME, INTERNET_SEARCH_TOOL_NAME, LSP_TOOL_NAME,
-    PAGE_SHOT_TOOL_NAME, READ_TOOL_NAME, SKILL_TOOL_NAME, TASK_TOOL_NAME, TODO_TOOL_NAME,
-    WRITE_TOOL_NAME,
+    PAGE_SHOT_TOOL_NAME, READ_TOOL_NAME, SKILL_TOOL_NAME, SLEEP_TOOL_NAME, TASK_TOOL_NAME,
+    TODO_TOOL_NAME, UPDATE_MODEL_CATALOG_TOOL_NAME, WRITE_TOOL_NAME,
 };
 
 const REALISTIC_FILE_BODY: &str = "# Draft: sample skill body\n\
@@ -653,6 +653,62 @@ async fn dumps_tool_examples() {
             measure(async { execute(DIAGRAM_TOOL_NAME, args, &ctx_docs).await }).await;
         write_input(DIAGRAM_TOOL_NAME, args);
         write_stats(DIAGRAM_TOOL_NAME, &stats, &outcome, &ctx_docs);
+    }
+
+    // sleep: one second, so the test stays quick but the wait really happens.
+    {
+        let args = r#"{"seconds":1,"reason":"Wait for the build to settle."}"#;
+        let (stats, outcome) =
+            measure(async { execute(SLEEP_TOOL_NAME, args, &ctx_docs).await }).await;
+        write_input(SLEEP_TOOL_NAME, args);
+        write_stats(SLEEP_TOOL_NAME, &stats, &outcome, &ctx_docs);
+    }
+
+    // update_model_catalog: a fake k-agent checkout in the scratch dir. The
+    // scope registry is the only way into the tool, so the test registers one
+    // for a test session id.
+    {
+        let checkout = scratch.join("checkout");
+        fs::create_dir_all(checkout.join("src-tauri/catalog")).unwrap();
+        fs::create_dir_all(checkout.join("src-tauri/src")).unwrap();
+        fs::create_dir_all(checkout.join("docs")).unwrap();
+        fs::write(
+            checkout.join("src-tauri/Cargo.toml"),
+            "[package]\nname = \"k-agent\"\nversion = \"0.3.0\"\n",
+        )
+        .unwrap();
+        fs::write(checkout.join("src-tauri/src/catalog.rs"), "// catalog\n").unwrap();
+        fs::write(
+            checkout.join("src-tauri/catalog/models.json"),
+            "[\n  {\n    \"id\": \"openai/gpt-5\",\n    \"displayName\": \"GPT-5\",\n    \"contextWindow\": 400000,\n    \"maxOutputTokens\": 128000,\n    \"input\": [\"text\"],\n    \"output\": [\"text\"],\n    \"request\": {\n      \"known\": true,\n      \"native\": [\"openai\"]\n    }\n  }\n]\n",
+        )
+        .unwrap();
+        fs::write(
+            checkout.join("docs/model-catalog.md"),
+            "# Model catalog\n\n## Catalog snapshot\n\nRefreshed on 2026-01-01\n",
+        )
+        .unwrap();
+        k_agent_lib::tools::set_catalog_scope(
+            "catalog-tool-example",
+            k_agent_lib::tools::CatalogScope {
+                provider_id: "openai".to_string(),
+                prefix: "openai".to_string(),
+                root: checkout,
+            },
+        );
+        let mut ctx_catalog = ToolContext::for_test(scratch.clone(), parallelism);
+        ctx_catalog.session_id = Some("catalog-tool-example".to_string());
+        let args = r#"{"models":[{"id":"openai/gpt-5","contextWindow":400001},{"id":"openai/gpt-5.1","displayName":"GPT-5.1","contextWindow":400000,"maxOutputTokens":128000,"input":["text"],"output":["text"],"request":{"known":true,"native":["openai"]}}]}"#;
+        let (stats, outcome) =
+            measure(async { execute(UPDATE_MODEL_CATALOG_TOOL_NAME, args, &ctx_catalog).await })
+                .await;
+        write_input(UPDATE_MODEL_CATALOG_TOOL_NAME, args);
+        write_stats(
+            UPDATE_MODEL_CATALOG_TOOL_NAME,
+            &stats,
+            &outcome,
+            &ctx_catalog,
+        );
     }
 
     // Clean up the scratch directory so cargo test leaves docs/ tidy.

@@ -22,6 +22,7 @@ export const AGENT_TOOL_IDS = [
   "lsp",
   "task",
   "diagram",
+  "sleep",
 ] as const;
 
 export type AgentToolId = (typeof AGENT_TOOL_IDS)[number];
@@ -70,6 +71,8 @@ export const CHAT_TOOL_DESCRIPTIONS: Record<AgentToolId, string> = {
   task: "Hand a multi-step read-only side job to another saved agent and wait for its result text. The child keeps that agent's skills and personality. Its tools are the read-only subagent set, not the tools saved for main mode. It cannot ask the user, edit the plan, write files, or run a command that changes state. If the result asks a question, resolve it and call task again. Do not use this for one read, one grep, or one edit.",
   diagram:
     "Write one Mermaid diagram from a full brief. Pass the picture in words. Do not write Mermaid yourself. Paste the returned source in a mermaid fence and do not edit it. If status is error, say the diagram did not parse.",
+  sleep:
+    "Wait without doing anything, up to 15 minutes. Use it when the answer depends on something that takes time. The wait ends early when the turn is cancelled.",
 };
 
 export const MAX_AGENT_SKILLS = 10;

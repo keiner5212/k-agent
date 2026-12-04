@@ -69,6 +69,14 @@ export type DiffLinesPayload = {
   context?: number;
 };
 
+export type DiffLineKind = "context" | "add" | "remove";
+
+export type DiffEditorValue = {
+  value: string;
+  lineNumbers: number[];
+  lineKinds: DiffLineKind[];
+};
+
 export type Timed<T> = {
   value: T;
   computeMs: number;
@@ -220,13 +228,14 @@ export const handleJob = async (name: JobName, payload: unknown, host: Host): Pr
         payload && typeof payload === "object"
           ? (payload as DiffLinesPayload)
           : { before: "", after: "" };
-      const { diffEditorValue } = await import("./session-diff");
       const started = performance.now();
-      const value = diffEditorValue(
-        String(body.before ?? ""),
-        String(body.after ?? ""),
-        body.context,
-      );
+      const value = await host.invoke("diff_text", {
+        input: {
+          before: String(body.before ?? ""),
+          after: String(body.after ?? ""),
+          context: body.context ?? null,
+        },
+      });
       return { value, computeMs: performance.now() - started };
     }
     default: {

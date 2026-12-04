@@ -130,18 +130,20 @@ const RequestForm = ({
           : t("chat.request.contractUnknown")}
       </p>
       {reasoning.kind === "thinking" || reasoning.kind === "gemini-budget" ? (
-        <Choice
-          id="request-thinking"
-          label={t("chat.request.thinking")}
-          value={stored.reasoningMode ?? ""}
-          options={optionList(
-            reasoning.modes,
-            stored.reasoningMode ?? "",
-            `${defaultLabel} (${reasoning.defaultMode})`,
-          )}
-          disabled={locked}
-          onChange={(reasoningMode) => onChange({ reasoningMode: reasoningMode || undefined })}
-        />
+        <>
+          <Choice
+            id="request-thinking"
+            label={t("chat.request.thinking")}
+            value={stored.reasoningMode ?? ""}
+            options={optionList(
+              reasoning.modes,
+              stored.reasoningMode ?? "",
+              `${defaultLabel} (${reasoning.defaultMode})`,
+            )}
+            onChange={(reasoningMode) => onChange({ reasoningMode: reasoningMode || undefined })}
+          />
+          {locked ? <p className="field__hint">{t("chat.request.lockedMode")}</p> : null}
+        </>
       ) : null}
       {reasoning.kind === "claude" ? (
         <>
@@ -154,9 +156,9 @@ const RequestForm = ({
               stored.reasoningMode ?? "",
               `${defaultLabel} (${reasoning.defaultThinking})`,
             )}
-            disabled={locked}
             onChange={(reasoningMode) => onChange({ reasoningMode: reasoningMode || undefined })}
           />
+          {locked ? <p className="field__hint">{t("chat.request.lockedMode")}</p> : null}
           <Choice
             id="request-effort"
             label={t("chat.request.effort")}
@@ -199,7 +201,7 @@ const RequestForm = ({
         <TemperatureField
           stored={stored.temperature}
           appDefault={profile.sampling.defaultValue}
-          locked={profile.sampling.temperature === "fixed"}
+          fixed={profile.sampling.temperature === "fixed"}
           onChange={(temperature) => onChange({ temperature })}
         />
       ) : null}
@@ -253,12 +255,12 @@ const RequestForm = ({
 const TemperatureField = ({
   stored,
   appDefault,
-  locked,
+  fixed,
   onChange,
 }: {
   stored: number | undefined;
   appDefault: number | undefined;
-  locked: boolean;
+  fixed: boolean;
   onChange: (temperature: number | undefined) => void;
 }): ReactNode => {
   const { t } = useTranslation();
@@ -281,7 +283,6 @@ const TemperatureField = ({
         className="input input--mono"
         inputMode="decimal"
         value={text}
-        disabled={locked}
         onChange={(event) => {
           const raw = event.target.value;
           setText(raw);
@@ -303,6 +304,11 @@ const TemperatureField = ({
       {appDefault !== undefined ? (
         <span className="field__hint">
           {t("chat.request.temperatureDefault", { value: appDefault })}
+        </span>
+      ) : null}
+      {fixed ? (
+        <span className="field__hint">
+          {t("chat.request.fixedTemperature", { value: appDefault ?? "" })}
         </span>
       ) : null}
     </div>

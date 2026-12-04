@@ -4,10 +4,12 @@ mod agents_md;
 mod attachments;
 mod browser;
 mod catalog;
+mod catalog_agent;
 mod chat;
 mod checkpoints;
 mod compat;
 mod crash;
+mod diff;
 mod host_context;
 mod lsp;
 mod lsp_client;
@@ -892,18 +894,22 @@ pub fn run() {
             read_session_attachment,
             read_session_file_revision,
             rollback_files,
+            sessions::count_changed_lines,
+            diff::diff_text,
             send_chat_message,
             request_profile::describe_model_request,
             request_profile::catalog_request_params,
             generate_session_title,
             summarize_conversation,
             generate_app_content,
+            chat::run_catalog_update,
             run_shell_command,
             prepare_chat_attachments,
             webview_log,
             cancel_running_task,
             tools::ask_user::submit_ask_user_answer,
             tools::ask_user::cancel_ask_user_answer,
+            tools::set_chat_allow_all,
             maintenance::clear_app_cache,
             list_gpus,
             rendering_state,

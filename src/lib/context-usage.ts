@@ -422,6 +422,15 @@ const TASK_TOOL_PARAMETERS = {
   required: ["description", "prompt", "agent"],
 } as const;
 
+const SLEEP_TOOL_PARAMETERS = {
+  type: "object",
+  properties: {
+    seconds: { type: "number", description: "How long to wait, in seconds. At most 900." },
+    reason: { type: "string", description: "Why the wait is needed." },
+  },
+  required: ["seconds"],
+} as const;
+
 const TOOL_PARAMETERS: Record<AgentToolId, object> = {
   skill: SKILL_TOOL_PARAMETERS,
   read: READ_TOOL_PARAMETERS,
@@ -442,6 +451,7 @@ const TOOL_PARAMETERS: Record<AgentToolId, object> = {
   lsp: LSP_TOOL_PARAMETERS,
   task: TASK_TOOL_PARAMETERS,
   diagram: DIAGRAM_TOOL_PARAMETERS,
+  sleep: SLEEP_TOOL_PARAMETERS,
 };
 
 export const CONTEXT_CATEGORY_IDS = [

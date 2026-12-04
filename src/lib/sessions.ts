@@ -735,6 +735,7 @@ type SessionsStore = {
   activeSessionId: string | null;
   sendingSessionIds: string[];
   shellRunningSessionIds: string[];
+  allowAllSessionIds: string[];
   hydrated: boolean;
   sending: boolean;
   shellRunning: boolean;
@@ -761,6 +762,8 @@ type SessionsStore = {
     replay?: ReplayAsk,
   ) => Promise<boolean>;
   allowOutsideWorkspace: (sessionId: string) => void;
+  setAllowAll: (sessionId: string, enabled: boolean) => Promise<void>;
+  refreshAllowAll: (sessionId: string) => Promise<void>;
   clearPendingAsk: (callId: string) => void;
   resumeAsk: (callId: string, text: string, choice: ConfirmChoice) => Promise<boolean>;
   runShell: (text: string, sessionId?: string) => Promise<boolean>;
@@ -780,11 +783,32 @@ type SessionsStore = {
   compactActive: () => Promise<void>;
 };
 
+const syncAllowAll = async (
+  set: (updater: (state: SessionsStore) => Partial<SessionsStore>) => void,
+  sessionId: string,
+  enabled: boolean | null,
+): Promise<void> => {
+  if (!sessionId) return;
+  try {
+    const allowed = await invoke<boolean>("set_chat_allow_all", { sessionId, enabled });
+    set((state) => ({
+      allowAllSessionIds: allowed
+        ? state.allowAllSessionIds.includes(sessionId)
+          ? state.allowAllSessionIds
+          : [...state.allowAllSessionIds, sessionId]
+        : state.allowAllSessionIds.filter((id) => id !== sessionId),
+    }));
+  } catch (error) {
+    console.warn("set_chat_allow_all failed", error);
+  }
+};
+
 export const useSessionsStore = create<SessionsStore>((set, get) => ({
   sessions: [],
   activeSessionId: null,
   sendingSessionIds: [],
   shellRunningSessionIds: [],
+  allowAllSessionIds: [],
   hydrated: false,
   sending: false,
   shellRunning: false,
@@ -958,6 +982,10 @@ export const useSessionsStore = create<SessionsStore>((set, get) => ({
     set({ sessions: nextSessions });
     void persistSnapshot(snapshotFromState(nextSessions, get().activeSessionId ?? sessionId));
   },
+
+  setAllowAll: (sessionId, enabled) => syncAllowAll(set, sessionId, enabled),
+
+  refreshAllowAll: (sessionId) => syncAllowAll(set, sessionId, null),
 
   clearPendingAsk: (callId) => {
     let sessionId: string | null = null;

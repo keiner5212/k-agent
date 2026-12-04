@@ -395,6 +395,15 @@ pub fn bundled_lookup(model_id: &str) -> Option<&'static CatalogEntry> {
         .lookup(model_id)
 }
 
+pub fn bundled_entries_for_prefix(prefix: &str) -> Vec<CatalogEntry> {
+    let start = format!("{prefix}/");
+    bundled_entries()
+        .iter()
+        .filter(|entry| entry.id.starts_with(&start))
+        .cloned()
+        .collect()
+}
+
 fn cache_path(app: &AppHandle) -> Option<PathBuf> {
     crate::paths::config_file(app, CACHE_FILE).ok()
 }

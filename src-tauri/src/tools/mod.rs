@@ -16,8 +16,10 @@ mod create_folder;
 mod delete;
 mod grep;
 mod lsp;
+mod sleep;
 mod task;
 pub mod todo;
+mod update_model_catalog;
 
 #[path = "tool-utils/mod.rs"]
 mod tool_utils;
@@ -32,6 +34,7 @@ use tauri::AppHandle;
 use uuid::Uuid;
 
 pub use tool_utils::toon::{toon_doc, ToonValue};
+pub use update_model_catalog::CatalogScope;
 
 pub const MAX_TOOL_OUTPUT_CHARS: usize = 50 * 1024;
 pub const MAX_TOOL_OUTPUT_LINES: usize = 2_000;
@@ -59,7 +62,9 @@ pub const GREP_TOOL_NAME: &str = grep::NAME;
 pub const APPLY_PATCH_TOOL_NAME: &str = apply_patch::NAME;
 pub const LSP_TOOL_NAME: &str = lsp::NAME;
 pub const TASK_TOOL_NAME: &str = task::NAME;
+pub const SLEEP_TOOL_NAME: &str = sleep::NAME;
 pub const DIAGRAM_TOOL_NAME: &str = diagram::NAME;
+pub const UPDATE_MODEL_CATALOG_TOOL_NAME: &str = update_model_catalog::NAME;
 pub const GLOB_MAX_PARALLELISM: usize = glob::MAX_PARALLELISM;
 
 /// Tools a child may call. The agent's saved tool list applies only in main mode.
@@ -306,6 +311,7 @@ pub(crate) async fn gate_tool(ctx: &ToolContext<'_>, name: &str) -> Result<(), S
         "ask" if subagent_call(ctx) => Err(format!(
             "Tool `{name}` needs the user's permission. Report that to the parent."
         )),
+        _ if chat_allow_all(ctx.session_id.as_deref()) => Ok(()),
         "ask" => confirm_tool(ctx, name).await,
         _ => Ok(()),
     }
@@ -336,6 +342,77 @@ fn tool_grants() -> &'static std::sync::Mutex<std::collections::HashSet<String>>
     GRANTS.get_or_init(|| std::sync::Mutex::new(std::collections::HashSet::new()))
 }
 
+pub const TOOL_PERMISSION_QUESTION_ID: &str = "tool_permission";
+pub const ALLOW_ALL_TOOLS_LABEL: &str = "Allow all tools for this chat";
+
+fn allow_all_sessions() -> &'static std::sync::Mutex<std::collections::HashSet<String>> {
+    static SESSIONS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> =
+        std::sync::OnceLock::new();
+    SESSIONS.get_or_init(|| std::sync::Mutex::new(std::collections::HashSet::new()))
+}
+
+/// Every tool runs without a prompt for one chat. The grant stays in memory.
+pub fn chat_allow_all(session_id: Option<&str>) -> bool {
+    let Some(session_id) = session_id.filter(|id| !id.is_empty()) else {
+        return false;
+    };
+    allow_all_sessions()
+        .lock()
+        .map(|sessions| sessions.contains(session_id))
+        .unwrap_or(false)
+}
+
+pub fn apply_chat_allow_all(session_id: &str, enabled: bool) -> bool {
+    let session_id = session_id.trim();
+    if session_id.is_empty() {
+        return false;
+    }
+    let Ok(mut sessions) = allow_all_sessions().lock() else {
+        return false;
+    };
+    if enabled {
+        sessions.insert(session_id.to_string());
+    } else {
+        sessions.remove(session_id);
+    }
+    enabled
+}
+
+#[tauri::command]
+pub fn set_chat_allow_all(session_id: String, enabled: Option<bool>) -> bool {
+    if let Some(enabled) = enabled {
+        apply_chat_allow_all(&session_id, enabled);
+    }
+    chat_allow_all(Some(session_id.as_str()))
+}
+
+fn catalog_scopes(
+) -> &'static std::sync::Mutex<std::collections::HashMap<String, update_model_catalog::CatalogScope>>
+{
+    static SCOPES: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<String, update_model_catalog::CatalogScope>>,
+    > = std::sync::OnceLock::new();
+    SCOPES.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+}
+
+/// One catalog run owns one provider scope. The tool refuses to run without one.
+pub fn set_catalog_scope(session_id: &str, scope: update_model_catalog::CatalogScope) {
+    if session_id.trim().is_empty() {
+        return;
+    }
+    if let Ok(mut scopes) = catalog_scopes().lock() {
+        scopes.insert(session_id.to_string(), scope);
+    }
+}
+
+pub fn catalog_scope(session_id: Option<&str>) -> Option<update_model_catalog::CatalogScope> {
+    let session_id = session_id.filter(|id| !id.is_empty())?;
+    catalog_scopes()
+        .lock()
+        .ok()
+        .and_then(|scopes| scopes.get(session_id).cloned())
+}
+
 async fn confirm_tool(ctx: &ToolContext<'_>, name: &str) -> Result<(), String> {
     let key = format!("{}::{name}", ctx.session_id.as_deref().unwrap_or(""));
     if let Ok(grants) = tool_grants().lock() {
@@ -344,13 +421,18 @@ async fn confirm_tool(ctx: &ToolContext<'_>, name: &str) -> Result<(), String> {
         }
     }
     let questions = vec![crate::tools::ask_user::AskUserQuestion {
-        id: "tool_permission".into(),
+        id: TOOL_PERMISSION_QUESTION_ID.into(),
         header: "Tool".into(),
         question: format!("Allow `{name}` to run?"),
         options: vec![
             crate::tools::ask_user::AskUserOption {
-                label: "Allow".into(),
+                label: "Allow this tool".into(),
                 description: Some("Run it for the rest of this chat.".into()),
+                preview: None,
+            },
+            crate::tools::ask_user::AskUserOption {
+                label: ALLOW_ALL_TOOLS_LABEL.into(),
+                description: Some("Allow every tool for this chat, with no more prompts.".into()),
                 preview: None,
             },
             crate::tools::ask_user::AskUserOption {
@@ -363,11 +445,22 @@ async fn confirm_tool(ctx: &ToolContext<'_>, name: &str) -> Result<(), String> {
         allow_free_text: false,
     }];
     let call_id = format!("tool-permission::{name}::{}", ctx.call_id);
-    let answer = crate::tools::ask_user::ask_user_wait(ctx, &call_id, &questions, "", "").await;
+    let answer = crate::tools::ask_user::ask_user_wait(
+        ctx,
+        &call_id,
+        &questions,
+        "",
+        "",
+        crate::tools::ask_user::AskKind::ToolPermission,
+    )
+    .await;
     let allowed = answer.iter().any(|entry| {
-        entry.question_id == "tool_permission"
+        entry.question_id == TOOL_PERMISSION_QUESTION_ID
             && !entry.skipped
-            && entry.selected.iter().any(|label| label == "Allow")
+            && entry
+                .selected
+                .iter()
+                .any(|label| label == "Allow this tool" || label == ALLOW_ALL_TOOLS_LABEL)
     });
     if !allowed {
         return Err(format!("User denied `{name}`."));
@@ -497,69 +590,11 @@ impl ToolOutcome {
 }
 
 pub fn line_add_remove(before: &str, after: &str) -> (u32, u32) {
-    if before == after {
-        return (0, 0);
-    }
-    if before.is_empty() {
-        return (line_count(after), 0);
-    }
-    if after.is_empty() {
-        return (0, line_count(before));
-    }
-    let old_lines: Vec<&str> = before.split('\n').collect();
-    let new_lines: Vec<&str> = after.split('\n').collect();
-    let cells = old_lines.len().saturating_mul(new_lines.len());
-    if cells > 4_000_000 {
-        return span_add_remove(&old_lines, &new_lines);
-    }
-    let shared = lcs_len(&old_lines, &new_lines);
-    (
-        (new_lines.len() - shared) as u32,
-        (old_lines.len() - shared) as u32,
-    )
+    let counts = crate::diff::line_counts(before, after);
+    (counts.added, counts.removed)
 }
 
-fn lcs_len(left: &[&str], right: &[&str]) -> usize {
-    let (short, long) = if left.len() <= right.len() {
-        (left, right)
-    } else {
-        (right, left)
-    };
-    let mut prev = vec![0usize; short.len() + 1];
-    let mut curr = vec![0usize; short.len() + 1];
-    for line in long {
-        for (index, other) in short.iter().enumerate() {
-            curr[index + 1] = if line == other {
-                prev[index] + 1
-            } else {
-                curr[index].max(prev[index + 1])
-            };
-        }
-        std::mem::swap(&mut prev, &mut curr);
-        curr.fill(0);
-    }
-    prev[short.len()]
-}
-
-fn span_add_remove(old_lines: &[&str], new_lines: &[&str]) -> (u32, u32) {
-    let mut start = 0usize;
-    while start < old_lines.len() && start < new_lines.len() && old_lines[start] == new_lines[start]
-    {
-        start += 1;
-    }
-    let mut old_end = old_lines.len();
-    let mut new_end = new_lines.len();
-    while old_end > start && new_end > start && old_lines[old_end - 1] == new_lines[new_end - 1] {
-        old_end -= 1;
-        new_end -= 1;
-    }
-    (
-        (new_end.saturating_sub(start)) as u32,
-        (old_end.saturating_sub(start)) as u32,
-    )
-}
-
-fn line_count(text: &str) -> u32 {
+pub fn line_count(text: &str) -> u32 {
     if text.is_empty() {
         0
     } else {
@@ -592,7 +627,9 @@ fn all_tools() -> Vec<Box<dyn Tool>> {
         Box::new(apply_patch::ApplyPatchTool),
         Box::new(lsp::LspTool),
         Box::new(task::TaskTool),
+        Box::new(sleep::SleepTool),
         Box::new(diagram::DiagramTool),
+        Box::new(update_model_catalog::UpdateModelCatalogTool),
     ]
 }
 
@@ -654,6 +691,9 @@ pub async fn execute(name: &str, arguments: &str, ctx: &ToolContext<'_>) -> Tool
     }
     if name == task::NAME {
         return task::execute_async(arguments, ctx).await;
+    }
+    if name == sleep::NAME {
+        return sleep::execute_async(arguments, ctx).await;
     }
     if name == diagram::NAME {
         return diagram::execute_async(arguments, ctx).await;

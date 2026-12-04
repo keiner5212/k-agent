@@ -137,6 +137,7 @@ export const QuestionDialog = ({ state }: QuestionDialogProps): ReactNode => {
       return;
     }
     const result = await submit(state.callId);
+    if (state.sessionId) void useSessionsStore.getState().refreshAllowAll(state.sessionId);
     if (result.resume) {
       if (state.sessionId) {
         try {

@@ -1,0 +1,1 @@
+result: "status: ok\nprovider: openai\nadded: openai/gpt-5.1\nupdated: openai/gpt-5\nrefreshedOn: 2026-12-04\ndocsRefreshed: true\nnote: The running app still uses the bundled catalog. Rebuild to pick it up."
