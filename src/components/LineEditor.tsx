@@ -144,17 +144,18 @@ export const LineEditor = ({
     measure.style.whiteSpace = "pre-wrap";
     measure.style.wordBreak = "break-word";
 
-    const heights = logicalLines.map((line) => {
+    const rows = logicalLines.map((line) => {
       const row = document.createElement("div");
       row.style.whiteSpace = "pre-wrap";
       row.style.wordBreak = "break-word";
       row.style.lineHeight = styles.lineHeight;
       row.textContent = line.length === 0 ? " " : line;
       measure.appendChild(row);
-      const height = row.offsetHeight;
-      measure.removeChild(row);
-      return height;
+      return row;
     });
+    // Read every height after the last append, so the browser lays out once.
+    const heights = rows.map((row) => row.offsetHeight);
+    for (const row of rows) measure.removeChild(row);
 
     setLineHeights(heights.length > 0 ? heights : [0]);
   }, [rowMode, logicalLines, value, measureTick]);

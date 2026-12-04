@@ -72,6 +72,18 @@ permissions = [
   "allow-stop-background-process",
   "allow-set-chat-allow-all",
   "allow-run-catalog-update",
+  "allow-set-chat-background-image",
+  "allow-clear-chat-background-image",
+  "allow-get-chat-background-data-url",
+  "allow-refresh-mcp-server-tools",
+  "allow-set-mcp-server-enabled",
+  "allow-cancel-running-task",
+  "allow-submit-ask-user-answer",
+  "allow-cancel-ask-user-answer",
+  "allow-clear-app-cache",
+  "allow-list-gpus",
+  "allow-rendering-state",
+  "allow-relaunch-app",
 ]
 
 [[permission]]

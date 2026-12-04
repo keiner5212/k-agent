@@ -1,6 +1,5 @@
-import type { TFunction } from "i18next";
-import { resolveAgentMeta } from "@/lib/builtin-agents";
 import { mcpToolWire } from "@/lib/mcp-servers";
+import { hostContextSection } from "@/lib/app-context";
 import type { AgentContext, AgentMeta, AgentSkillRef } from "@/types/agents";
 import type { AgentsMdFile } from "@/types/agents-md";
 import type { McpServer } from "@/types/mcp-servers";
@@ -383,9 +382,40 @@ export const composeAgentSystem = (
   return parts.join("\n\n");
 };
 
-export const resolveAgentSystem = (
-  key: string,
-  agentContexts: AgentContext[],
-  skillContexts: SkillContext[],
-  t: TFunction,
-): string => composeAgentSystem(resolveAgentMeta(key, agentContexts, t), skillContexts);
+/// The blocks every system prompt is made of. The chat send and the context
+/// meter must read the same blocks from the same sources.
+export const systemPromptParts = ({
+  agent,
+  skillContexts,
+  loadedSkills,
+  roster,
+  mcpServers,
+  workspaceMemoryEnabled,
+  notes,
+  agentsMdFiles,
+  hostBody,
+  shape,
+  readBeforeEdit,
+}: {
+  agent: AgentMeta | null;
+  skillContexts: SkillContext[];
+  loadedSkills: readonly string[];
+  roster: ReturnType<typeof agentRoster>;
+  mcpServers: readonly McpServer[];
+  workspaceMemoryEnabled: boolean;
+  notes: string;
+  agentsMdFiles: readonly AgentsMdFile[];
+  hostBody: string;
+  shape: PromptShape;
+  readBeforeEdit: boolean;
+}): { base: string; rules: string; environment: string } => ({
+  base: [
+    composeAgentSystem(agent, skillContexts, loadedSkills, roster, shape, readBeforeEdit),
+    buildMcpTools(mcpServers, shape),
+    buildWorkspaceNotes(workspaceMemoryEnabled, notes, shape),
+  ]
+    .filter((part) => part.length > 0)
+    .join("\n\n"),
+  rules: buildAgentsMdRules(agentsMdFiles, shape),
+  environment: hostContextSection(hostBody, shape),
+});

@@ -49,11 +49,11 @@ export type SessionRecord = {
   modelId?: string;
 };
 
-export type SessionSummary = Pick<SessionRecord, "id" | "title" | "preview" | "updatedAt">;
-
 export type SessionsSnapshot = {
   activeSessionId: string;
   sessions: SessionRecord[];
+  /** The sessions the backend must write. Omitted writes every session. */
+  changedIds?: string[];
 };
 
 export const TITLE_MAX_LENGTH = 60;
@@ -63,13 +63,6 @@ export const titleFromFirstMessage = (text: string): string => {
   if (line.length <= TITLE_MAX_LENGTH) return line;
   return `${line.slice(0, TITLE_MAX_LENGTH - 1)}...`;
 };
-
-export const toSessionSummary = (session: SessionRecord): SessionSummary => ({
-  id: session.id,
-  title: session.title,
-  preview: session.preview,
-  updatedAt: session.updatedAt,
-});
 
 export const sortSessions = (sessions: SessionRecord[]): SessionRecord[] =>
   [...sessions].sort((a, b) => b.updatedAt - a.updatedAt);

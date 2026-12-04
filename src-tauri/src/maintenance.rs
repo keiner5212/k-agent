@@ -20,6 +20,10 @@ const SWEEPS: &[Sweep] = &[
         run: sweep_legacy_home_cache,
     },
     Sweep {
+        id: "legacy-settings",
+        run: sweep_legacy_settings,
+    },
+    Sweep {
         id: "catalog-cache",
         run: sweep_catalog_cache,
     },
@@ -74,6 +78,11 @@ fn sweep_legacy_home_cache(app: &AppHandle) -> Result<(), String> {
 
 fn sweep_catalog_cache(app: &AppHandle) -> Result<(), String> {
     remove_file(&crate::paths::config_file(app, "models-dev-cache.json")?)
+}
+
+/// The settings live in the app data dir. The old file in the config dir is dead.
+fn sweep_legacy_settings(app: &AppHandle) -> Result<(), String> {
+    remove_file(&crate::paths::config_file(app, "settings.json")?)
 }
 
 fn sweep_provider_key_orphans(app: &AppHandle) -> Result<(), String> {
@@ -216,11 +225,7 @@ fn write_json(path: &Path, value: &Value, secret: bool) -> Result<(), String> {
         fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }
     let json = serde_json::to_string_pretty(value).map_err(|error| error.to_string())?;
-    fs::write(path, json).map_err(|error| error.to_string())?;
-    if secret {
-        crate::paths::set_user_private(path);
-    }
-    Ok(())
+    crate::paths::write_atomic(path, &json, secret)
 }
 
 fn remove_file(path: &Path) -> Result<(), String> {

@@ -4,7 +4,7 @@ import type { ChatChunk, SelectedModel } from "@/types/chat";
 
 export type CatalogUpdateResult = {
   providerId: string;
-  prefix: string;
+  models: string[];
   summary: string;
 };
 

@@ -10,7 +10,7 @@ export type TableColumn<TRow> = {
   render: (row: TRow) => ReactNode;
 };
 
-export type TableProps<TRow> = {
+type TableProps<TRow> = {
   columns: readonly TableColumn<TRow>[];
   rows: readonly TRow[];
   rowKey: (row: TRow) => string;
@@ -62,7 +62,7 @@ export const Table = <TRow,>({
       <thead>
         <tr>
           {columns.map((column) => (
-            <th key={column.id} className={columnClass(column, "header")}>
+            <th key={column.id} scope="col" className={columnClass(column, "header")}>
               {column.header}
             </th>
           ))}

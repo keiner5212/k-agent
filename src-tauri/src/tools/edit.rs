@@ -97,11 +97,11 @@ pub async fn execute_async(arguments: &str, ctx: &ToolContext<'_>) -> ToolOutcom
             super::ToolOutcome::text("ok")
         })
         .await;
-        if probe.text.contains("denied") {
+        if probe.display.status.as_deref() == Some("error") {
             return probe;
         }
     }
-    let mut outcome = EditTool.execute(&args, ctx);
+    let mut outcome = super::tool_utils::workspace::with_confirmed(|| EditTool.execute(&args, ctx));
     if outcome.display.status.as_deref() == Some("ok") {
         let mut paths = Vec::new();
         for path in &seen {

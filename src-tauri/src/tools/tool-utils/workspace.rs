@@ -1,6 +1,6 @@
 use std::cell::Cell;
 use std::collections::HashSet;
-use std::path::{Component, Path, PathBuf};
+use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 
 use super::super::ask_user::{ask_user_wait, AskKind, AskUserOption, AskUserQuestion};
@@ -14,7 +14,8 @@ pub fn is_outside_workspace(path: &Path, workspace: Option<&Path>) -> bool {
     let Some(root) = workspace else {
         return true;
     };
-    !canonical_or_normalize(path).starts_with(canonical_or_normalize(root))
+    !crate::pathutil::canonical_or_normalize(path)
+        .starts_with(crate::pathutil::canonical_or_normalize(root))
 }
 
 pub fn reject_if_unconfirmed(path: &Path, workspace: Option<&Path>) -> bool {
@@ -108,6 +109,12 @@ fn session_id_granted(session_id: Option<&str>) -> bool {
 
 fn grant_session(session_id: Option<&str>) {
     grant_in(session_grants(), session_id);
+}
+
+pub fn forget_session(session_id: &str) {
+    if let Ok(mut grants) = session_grants().lock() {
+        grants.remove(session_id);
+    }
 }
 
 fn grant_in(grants: &Mutex<HashSet<String>>, session_id: Option<&str>) {
@@ -226,42 +233,6 @@ pub async fn confirm_action(
         OutsideChoice::Once => ConfirmChoice::Once,
         OutsideChoice::Session => ConfirmChoice::Session,
     })
-}
-
-fn canonical_or_normalize(path: &Path) -> PathBuf {
-    if let Ok(canonical) = dunce::canonicalize(path) {
-        return canonical;
-    }
-    let mut suffix = Vec::new();
-    let mut cursor = path.to_path_buf();
-    while !cursor.exists() {
-        let Some(name) = cursor.file_name().map(|name| name.to_os_string()) else {
-            break;
-        };
-        suffix.push(name);
-        if !cursor.pop() {
-            break;
-        }
-    }
-    let mut base = dunce::canonicalize(&cursor).unwrap_or_else(|_| normalize(&cursor));
-    for name in suffix.into_iter().rev() {
-        base.push(name);
-    }
-    base
-}
-
-fn normalize(path: &Path) -> PathBuf {
-    let mut out = PathBuf::new();
-    for component in path.components() {
-        match component {
-            Component::CurDir => {}
-            Component::ParentDir => {
-                out.pop();
-            }
-            other => out.push(other.as_os_str()),
-        }
-    }
-    out
 }
 
 #[cfg(test)]

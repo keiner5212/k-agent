@@ -279,7 +279,7 @@ export const Select = ({
         aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-controls={listId}
+        aria-controls={open ? listId : undefined}
         disabled={disabled}
         data-open={open}
         onClick={() => (open ? close() : openMenu())}
@@ -297,6 +297,7 @@ export const Select = ({
               className="select-menu"
               role="listbox"
               tabIndex={-1}
+              aria-activedescendant={`${listId}-option-${activeIndex}`}
               data-portal-overlay="true"
               data-placement={menuPos.placement}
               style={{
@@ -326,6 +327,7 @@ export const Select = ({
                 return (
                   <li
                     key={option.value}
+                    id={`${listId}-option-${index}`}
                     role="option"
                     aria-selected={isSelected}
                     className="select-item"

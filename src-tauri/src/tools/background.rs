@@ -556,7 +556,9 @@ pub fn stop_background_process(session_id: String, pid: u32) -> Result<(), Strin
         .iter()
         .position(|live| live.session_id == session_id && live.proc.pid == pid)
         .ok_or_else(|| "background process is not running.".to_string())?;
-    drop(guard.remove(index));
+    let live = guard.remove(index);
+    drop(guard);
+    drop(live);
     Ok(())
 }
 
@@ -569,7 +571,9 @@ fn stop_pid(pid: u32) -> Result<(), String> {
         .iter()
         .position(|live| live.proc.pid == pid)
         .ok_or_else(|| "background process is not running.".to_string())?;
-    drop(guard.remove(index));
+    let live = guard.remove(index);
+    drop(guard);
+    drop(live);
     Ok(())
 }
 

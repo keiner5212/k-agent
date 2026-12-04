@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { FileDiff } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
@@ -24,11 +24,16 @@ export const ChangeBar = (): ReactNode => {
   } | null>(null);
   const sessionId = useSessionsStore((state) => state.activeSessionId);
   const messages = useSessionsStore(selectActiveMessages);
-  const anchors = collectSessionChanges(messages);
+  const { anchors, anchorKey } = useMemo(() => {
+    const next = collectSessionChanges(messages);
+    return {
+      anchors: next,
+      anchorKey: next
+        .map((file) => `${file.path}:${file.firstCallId}:${file.callId}:${file.deleted}`)
+        .join("\n"),
+    };
+  }, [messages]);
   const [files, setFiles] = useState<SessionChangedFile[]>(anchors);
-  const anchorKey = anchors
-    .map((file) => `${file.path}:${file.firstCallId}:${file.callId}:${file.deleted}`)
-    .join("\n");
   useEffect(() => {
     let alive = true;
     const current = collectSessionChanges(selectActiveMessages(useSessionsStore.getState()));

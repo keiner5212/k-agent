@@ -80,15 +80,26 @@ export const dialogFiltersFor = (
   return [{ name: allLabel, extensions }];
 };
 
-const fileToBase64 = async (file: File): Promise<string> => {
-  const buffer = await file.arrayBuffer();
-  const bytes = new Uint8Array(buffer);
+const fileToBase64 = (bytes: Uint8Array): string => {
   let binary = "";
   const chunk = 0x8000;
   for (let i = 0; i < bytes.length; i += chunk) {
     binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
   }
   return btoa(binary);
+};
+
+// A short digest of the bytes. The same content always gets the same name.
+const contentDigest = (bytes: Uint8Array): string => {
+  let low = 0x811c9dc5;
+  let high = 0x9e3779b9;
+  for (let index = 0; index < bytes.length; index += 1) {
+    const byte = bytes[index];
+    low = Math.imul(low ^ byte, 0x01000193);
+    high = Math.imul(high ^ byte, 0x85ebca6b);
+  }
+  const hex = (value: number): string => (value >>> 0).toString(16).padStart(8, "0");
+  return `${hex(high)}${hex(low)}`;
 };
 
 const pushUniqueFile = (files: File[], seen: Set<string>, file: File | null): void => {
@@ -231,7 +242,7 @@ const rgbaToPngFile = (rgba: Uint8Array, width: number, height: number): Promise
         resolve(null);
         return;
       }
-      resolve(new File([blob], "clipboard.png", { type: "image/png" }));
+      resolve(new File([blob], "image.png", { type: "image/png" }));
     }, "image/png");
   });
 
@@ -245,7 +256,7 @@ const readBrowserClipboardImage = async (): Promise<File | null> => {
       const blob = await item.getType(type);
       const subtype = type.split("/")[1] ?? "png";
       const ext = subtype === "jpeg" ? "jpg" : subtype;
-      return new File([blob], `clipboard.${ext}`, { type });
+      return new File([blob], `image.${ext}`, { type });
     }
   } catch {
     return null;
@@ -268,23 +279,27 @@ const readTauriClipboardImage = async (): Promise<File | null> => {
   }
 };
 
-const GENERIC_PASTE_NAMES = new Set([
-  "image",
-  "image.png",
-  "image.jpg",
-  "image.jpeg",
-  "image.gif",
-  "image.webp",
-  "blob",
-]);
+const GENERIC_PASTE_NAMES = new Set(["image", "blob"]);
 
-const pastedFileName = (file: File, index: number): string => {
+// The clipboard hands over a file with a name that says nothing. The content names it.
+const isGenericPasteName = (name: string): boolean => {
+  const lower = name.toLowerCase();
+  return GENERIC_PASTE_NAMES.has(lower) || lower.startsWith("image.");
+};
+
+const pastedFileName = (file: File, digest: string): string => {
   const name = file.name.trim();
-  if (name.length === 0) return `pasted-${index + 1}.png`;
-  if (!GENERIC_PASTE_NAMES.has(name.toLowerCase())) return name;
+  if (name.length === 0) return `pasted-${digest}.png`;
+  if (!isGenericPasteName(name)) return name;
   const dot = name.lastIndexOf(".");
-  const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : "png";
-  return `pasted-${index + 1}.${ext}`;
+  const ext =
+    dot > 0
+      ? name
+          .slice(dot + 1)
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, "")
+      : "";
+  return `pasted-${digest}.${ext || "png"}`;
 };
 
 const PASTED_BYTE_LIMITS: readonly (readonly [string, number])[] = [
@@ -311,14 +326,15 @@ export const prepareFileAttachments = async (
   if (files.length === 0) return { attachments: [], errors: [] };
   const errors: { name: string; code: AttachmentErrorCode }[] = [];
   const blobs: { name: string; mime?: string; data: string }[] = [];
-  for (const [index, file] of files.entries()) {
-    const name = pastedFileName(file, index);
+  for (const file of files) {
     // The webview holds the file, the base64 copy and the IPC payload at once.
     if (file.size > pastedByteLimit(file)) {
-      errors.push({ name, code: "tooLarge" });
+      errors.push({ name: file.name.trim() || "pasted", code: "tooLarge" });
       continue;
     }
-    blobs.push({ name, mime: file.type || undefined, data: await fileToBase64(file) });
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const name = pastedFileName(file, contentDigest(bytes));
+    blobs.push({ name, mime: file.type || undefined, data: fileToBase64(bytes) });
   }
   if (blobs.length === 0) return { attachments: [], errors };
   const result = await invoke<PrepareAttachmentsResult>("prepare_chat_attachments", {
