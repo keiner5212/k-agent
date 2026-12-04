@@ -18,6 +18,7 @@ type LineEditorProps = {
   lineKinds?: LineKind[];
   language?: string;
   path?: string;
+  hideLineNumbers?: boolean;
 };
 
 const originLine = (startLine: number | undefined): number =>
@@ -43,6 +44,7 @@ export const LineEditor = ({
   lineKinds,
   language,
   path,
+  hideLineNumbers,
 }: LineEditorProps): ReactNode => {
   const gutterInnerRef = useRef<HTMLDivElement>(null);
   const highlightRef = useRef<HTMLPreElement>(null);
@@ -196,20 +198,25 @@ export const LineEditor = ({
   }
 
   return (
-    <div className="line-editor" data-language={resolvedLanguage ?? undefined}>
-      <div className="line-editor__gutter" aria-hidden="true">
-        <div ref={gutterInnerRef} className="line-editor__gutter-inner">
-          {logicalLines.map((_, index) => (
-            <div
-              key={index}
-              className="line-editor__gutter-line"
-              style={{ minHeight: lineHeights[index] ?? undefined }}
-            >
-              {lineNumbers?.[index] ?? origin + index}
-            </div>
-          ))}
+    <div
+      className={`line-editor${hideLineNumbers ? " line-editor--no-gutter" : ""}`}
+      data-language={resolvedLanguage ?? undefined}
+    >
+      {hideLineNumbers ? null : (
+        <div className="line-editor__gutter" aria-hidden="true">
+          <div ref={gutterInnerRef} className="line-editor__gutter-inner">
+            {logicalLines.map((_, index) => (
+              <div
+                key={index}
+                className="line-editor__gutter-line"
+                style={{ minHeight: lineHeights[index] ?? undefined }}
+              >
+                {lineNumbers?.[index] ?? origin + index}
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
       <textarea
         ref={textareaRef}
         id={id}

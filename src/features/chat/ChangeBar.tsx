@@ -1,20 +1,17 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { FileDiff } from "lucide-react";
+import { invoke } from "@tauri-apps/api/core";
 import { Dialog } from "@/components/Dialog";
 import type { LineKind } from "@/components/LineEditor";
 import { ReadOnlyEditorDialog } from "@/features/chat/ReadOnlyEditorDialog";
 import { runDiffLinesJob } from "@/lib/jobs";
 import {
   collectSessionChanges,
-  netLineChange,
   readSessionFileRevision,
   type SessionChangedFile,
 } from "@/lib/session-files";
 import { selectActiveMessages, useSessionsStore } from "@/lib/sessions";
-
-// A revision of a call that touched several files holds them all in one file.
-const MULTI_FILE_MARKER = "===== ";
 
 export const ChangeBar = (): ReactNode => {
   const { t } = useTranslation();
@@ -43,23 +40,25 @@ export const ChangeBar = (): ReactNode => {
           continue;
         }
         try {
-          const before = await readSessionFileRevision(sessionId, file.firstCallId, "before");
-          // A deleted file has no after revision. That is a real empty file.
-          const after = file.deleted
-            ? { content: "", found: true }
-            : await readSessionFileRevision(sessionId, file.callId, "after");
+          const counts = await invoke<{ added: number; removed: number; found: boolean }>(
+            "count_changed_lines",
+            {
+              input: {
+                sessionId,
+                beforeCallId: file.firstCallId,
+                afterCallId: file.callId,
+                afterEmpty: file.deleted,
+              },
+            },
+          );
           // A missing revision is not an empty file, and a revision of a
           // multi file call holds several files. The net would be wrong.
-          const mixed =
-            before.content.startsWith(MULTI_FILE_MARKER) ||
-            after.content.startsWith(MULTI_FILE_MARKER);
-          if (!before.found || !after.found || mixed || !file.firstSingle || !file.lastSingle) {
+          if (!counts.found || !file.firstSingle || !file.lastSingle) {
             next.push(file);
             continue;
           }
-          const net = netLineChange(before.content, after.content);
-          if (net.added === 0 && net.removed === 0) continue;
-          next.push({ ...file, added: net.added, removed: net.removed });
+          if (counts.added === 0 && counts.removed === 0) continue;
+          next.push({ ...file, added: counts.added, removed: counts.removed });
         } catch {
           next.push(file);
         }

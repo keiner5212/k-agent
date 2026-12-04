@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import {
   handleJob,
+  type DiffEditorValue,
   type DiffLinesPayload,
   type Host,
   type JobName,
@@ -8,7 +9,6 @@ import {
   type Timed,
   type WorkspaceConfigBundle,
 } from "./jobs-handlers";
-import type { DiffEditorValue } from "./session-diff";
 import { DESKTOP_REQUIRED, ipcErrorMessage, isTauri } from "./platform";
 import type { AgentContext } from "@/types/agents";
 import type { AgentsMdFile } from "@/types/agents-md";

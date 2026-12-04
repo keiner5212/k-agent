@@ -294,6 +294,8 @@ pub enum ChatError {
     StreamInterrupted(String),
     #[error("interrupted by user")]
     Cancelled,
+    #[error("catalog update failed: {0}")]
+    Catalog(String),
 }
 
 impl Serialize for ChatError {
@@ -2194,6 +2196,7 @@ fn retryable_response(error: &ChatError) -> bool {
         | ChatError::EmptyMessage
         | ChatError::ProviderNotFound(_)
         | ChatError::StreamInterrupted(_)
+        | ChatError::Catalog(_)
         | ChatError::Cancelled => false,
     }
 }
@@ -3659,6 +3662,132 @@ pub async fn generate_app_content(
         return Err(ChatError::EmptyResponse);
     }
     Ok(GenerateAppContentResult { text })
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogUpdateInput {
+    pub provider_id: String,
+    pub model_provider_id: String,
+    pub model_id: String,
+    pub run_id: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogUpdateResult {
+    pub provider_id: String,
+    pub prefix: String,
+    pub summary: String,
+}
+
+static CATALOG_RUN_ACTIVE: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Update the model catalog of one provider with the app generation model.
+#[tauri::command]
+pub async fn run_catalog_update(
+    app: AppHandle,
+    input: CatalogUpdateInput,
+    on_chunk: tauri::ipc::Channel<ChatChunk>,
+) -> Result<CatalogUpdateResult, ChatError> {
+    if CATALOG_RUN_ACTIVE.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return Err(ChatError::Catalog(
+            "A catalog update is already running.".into(),
+        ));
+    }
+    let result = run_catalog_update_inner(&app, &input, &on_chunk).await;
+    CATALOG_RUN_ACTIVE.store(false, std::sync::atomic::Ordering::SeqCst);
+    result
+}
+
+async fn run_catalog_update_inner(
+    app: &AppHandle,
+    input: &CatalogUpdateInput,
+    on_chunk: &tauri::ipc::Channel<ChatChunk>,
+) -> Result<CatalogUpdateResult, ChatError> {
+    let providers = crate::providers::load_all(app).await?;
+    let provider = providers
+        .iter()
+        .find(|provider| provider.id == input.provider_id)
+        .cloned()
+        .ok_or_else(|| ChatError::ProviderNotFound(input.provider_id.clone()))?;
+    let prefix = crate::catalog_agent::catalog_prefix(&provider).ok_or_else(|| {
+        ChatError::Catalog(
+            "No catalog entry matches this provider. Add its models to the catalog first.".into(),
+        )
+    })?;
+    let root = crate::catalog_agent::source_root().map_err(ChatError::Catalog)?;
+    let entries = crate::catalog_agent::current_entries(&prefix);
+    let system = crate::catalog_agent::system_prompt(&provider, &prefix, &entries);
+    let prompt = crate::catalog_agent::user_prompt(&provider, &prefix);
+    let (chat_provider, model) =
+        load_provider_model(app, &input.model_provider_id, &input.model_id).await?;
+    crate::tools::set_catalog_scope(
+        &input.run_id,
+        crate::tools::CatalogScope {
+            provider_id: provider.id.clone(),
+            prefix: prefix.clone(),
+            root,
+        },
+    );
+    let tool_names = vec![
+        tools::INTERNET_SEARCH_TOOL_NAME.to_string(),
+        tools::FETCH_URL_TOOL_NAME.to_string(),
+        tools::UPDATE_MODEL_CATALOG_TOOL_NAME.to_string(),
+    ];
+    let turns = vec![user_turn(prompt)];
+    let options = quiet_request_options(false);
+    let max_output = capped_output(&model, 32_000);
+    let plan = request_plan(&chat_provider, &model, &options, max_output);
+    let (_guard, cancel_flag, cancel_rx) =
+        crate::CancelHandle::new(crate::cancel_registry(), input.run_id.clone());
+    let call = ChatCall {
+        model: &model,
+        turns: &turns,
+        system: Some(&system),
+        effort: None,
+        max_output: plan.max_output,
+        enable_reasoning: plan.enable_reasoning,
+        plan: &plan,
+        tool_names: &tool_names,
+        mcp_tools: &[],
+        parallelism: 1,
+        allowed_commands: &[],
+        blocked_commands: &[],
+        shell_program: "",
+        nested: None,
+        question_chunk: None,
+        agent_personalities: no_personalities(),
+        child_session_id: None,
+        cancel_flag: Some(cancel_flag),
+    };
+    let send_fut = send_message(
+        app,
+        &chat_provider,
+        &call,
+        Some(on_chunk),
+        Some(&input.run_id),
+        SendFlags {
+            record_checkpoints: false,
+            ..QUIET_FLAGS
+        },
+        0,
+    );
+    tokio::pin!(send_fut);
+    let output = tokio::select! {
+        biased;
+        result = cancel_rx => match result {
+            Ok(()) => return Err(ChatError::Cancelled),
+            Err(_) => send_fut.await?,
+        },
+        output = &mut send_fut => output?,
+    };
+    Ok(CatalogUpdateResult {
+        provider_id: provider.id,
+        prefix,
+        summary: output.content,
+    })
 }
 
 async fn load_provider_model(

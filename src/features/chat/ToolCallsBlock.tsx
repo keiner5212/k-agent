@@ -6,6 +6,7 @@ import {
   Braces,
   Camera,
   CircleQuestionMark,
+  Clock,
   FileDiff,
   FilePen,
   FolderPlus,
@@ -77,6 +78,7 @@ const TOOL_TITLE: Record<string, string> = {
   lsp: "chat.tools.lspTitle",
   task: "chat.tools.taskTitle",
   diagram: "chat.tools.diagramTitle",
+  sleep: "chat.tools.sleepTitle",
 };
 
 const TOOL_ICON: Record<AgentToolId, LucideIcon> = {
@@ -99,6 +101,7 @@ const TOOL_ICON: Record<AgentToolId, LucideIcon> = {
   lsp: Braces,
   task: MessagesSquare,
   diagram: Workflow,
+  sleep: Clock,
 };
 
 const isKnownTool = (name: string): name is AgentToolId =>
@@ -258,6 +261,36 @@ const LspNotes = ({
 const SUMMARY_MAX = 120;
 const PATCH_FILE_RE = /^\*\*\* (?:Add|Update|Delete) File: (.+)$/m;
 
+/** The favicon of the page a fetch_url call read. The model never sees this. */
+const faviconUrl = (call: ChatToolCall): string => {
+  if (call.name !== "fetch_url") return "";
+  const raw = call.output ?? "";
+  const url = toonFieldValue(raw, "url") || argText(callArgs(call), "url");
+  if (!url) return "";
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return "";
+    return `${parsed.origin}/favicon.ico`;
+  } catch {
+    return "";
+  }
+};
+
+const Favicon = ({ url }: { url: string }): ReactNode => {
+  const [failed, setFailed] = useState(false);
+  if (!url || failed) return null;
+  return (
+    <img
+      className="chat-tools__favicon"
+      src={url}
+      alt=""
+      aria-hidden="true"
+      loading="lazy"
+      onError={() => setFailed(true)}
+    />
+  );
+};
+
 const TOOL_SUMMARY_KEYS: Record<string, readonly string[]> = {
   skill: ["name"],
   read: ["filePath"],
@@ -317,7 +350,11 @@ const imageCaption = (call: ChatToolCall): string => {
 
 const bashWatchValue = (calls: ChatToolCall[], watchId: string | null): string => {
   if (!watchId) return "";
-  return calls.find((call) => (call.id ?? call.name) === watchId)?.output ?? "";
+  const call = calls.find((call) => (call.id ?? call.name) === watchId);
+  if (!call) return "";
+  // The raw tool text holds the output with escaped line breaks. Render the
+  // fields so the command output keeps the line breaks it has.
+  return previewFromOutput(call);
 };
 
 const callIsRunning = (call: ChatToolCall, pending: boolean | undefined): boolean => {
@@ -347,6 +384,15 @@ const ToolCallsBlock = ({
   const vision = useMemo(() => resolveVisionModel(providers, selection), [providers, selection]);
   const mcpServers = useMcpServersStore((state) => state.servers);
   const mcpTools = useMemo(() => mcpToolRefs(mcpServers), [mcpServers]);
+  // The token estimate walks the output of every call. Keep it out of the
+  // renders that do not change the calls.
+  const tokenCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const call of calls) {
+      counts.set(call.id ?? call.name, toolCallTokens(call, vision));
+    }
+    return counts;
+  }, [calls, vision]);
   if (calls.length === 0) return null;
 
   const openPreview = async (call: ChatToolCall): Promise<void> => {
@@ -435,7 +481,7 @@ const ToolCallsBlock = ({
       <ul className="chat-tools">
         {calls.map((call, index) => {
           const display = call.display;
-          const tokens = toolCallTokens(call, vision);
+          const tokens = tokenCounts.get(call.id ?? call.name) ?? 0;
           const isAction = display?.kind === "action";
           const lineRange =
             display?.startLine !== undefined && display.endLine !== undefined
@@ -537,12 +583,10 @@ const ToolCallsBlock = ({
                     ~{formatContextWindow(tokens)}
                   </span>
                 ) : null}
+                <Favicon url={faviconUrl(call)} />
               </span>
               {bashDescription ? (
                 <span className="chat-tools__detail">{bashDescription}</span>
-              ) : null}
-              {call.name === "background" ? (
-                <span className="chat-tools__detail">{t("chat.tools.backgroundDetail")}</span>
               ) : null}
               {display?.imageData ? (
                 <button
@@ -568,6 +612,7 @@ const ToolCallsBlock = ({
         open={bashWatchId !== null}
         titleKey="chat.tools.bashTitle"
         value={bashWatchValue(calls, bashWatchId) || t("chat.shell.running")}
+        hideLineNumbers
         onOpenChange={(open) => {
           if (!open) setBashWatchId(null);
         }}

@@ -429,10 +429,19 @@
       "close": "Close",
       "open": "View {{count}} models for {{name}}"
     },
+    "catalogUpdate": {
+      "title": "Update model catalog",
+      "provider": "Provider: {{name}}. The app generation model checks the official docs and writes the catalog file.",
+      "run": "Run again",
+      "running": "Running",
+      "cancel": "Stop",
+      "noModel": "Pick an app generation model in Settings."
+    },
     "actions": {
       "refresh": "Refresh models",
       "refreshList": "Refresh list",
       "refreshModel": "Refresh this model",
+      "updateCatalog": "Update model catalog",
       "edit": "Edit",
       "delete": "Delete",
       "addModel": "Add model",
@@ -855,6 +864,10 @@
       "diagram": {
         "label": "Diagram",
         "description": "Write one Mermaid diagram from a written brief. The chat shows the source until you open it."
+      },
+      "sleep": {
+        "label": "Sleep",
+        "description": "Wait without doing anything, up to 15 minutes. The wait ends when the turn is cancelled."
       }
     },
     "delete": {
@@ -1139,7 +1152,7 @@
         "undo": "Rewinding the chat...",
         "redo": "Restoring the last turn...",
         "stop": "Stopping the reply...",
-        "help": "Opening help..."
+        "help": "Sending the help to the chat..."
       },
       "busy": "The chat is replying. {{command}} can wait, or it can interrupt.",
       "interrupt": "Interrupt and run",
@@ -1196,7 +1209,7 @@
         "description": "Summarize older context and keep the recent tail"
       },
       "help": {
-        "description": "Opens the k-agent issue list"
+        "description": "Sends the k-agent reference to the chat"
       },
       "init": {
         "description": "Explore the project and write AGENTS.md"
@@ -1217,6 +1230,8 @@
       "serviceTier": "Service tier",
       "temperature": "Temperature",
       "temperatureDefault": "App default: {{value}}",
+      "fixedTemperature": "This model documents a fixed temperature of {{value}}. The value you type is sent as is.",
+      "lockedMode": "This model documents one mode. The mode you pick is sent as is.",
       "contractVerified": "Verified contract for this endpoint and model.",
       "contractUnknown": "No verified model contract. Unverified fields stay off the request.",
       "reasoningUnknown": "Reasoning controls for this model are not verified.",
@@ -1237,6 +1252,11 @@
         "unsupported": "No documented request flag can stop training for this endpoint.",
         "unknown": "No verified data-use flag for this endpoint."
       }
+    },
+    "allowAll": {
+      "label": "Allow all",
+      "description": "Run every tool in this chat without asking. Files outside the workspace are included.",
+      "hint": "Allow all tools for this chat"
     },
     "agent": {
       "label": "Agent",
@@ -1288,7 +1308,6 @@
       "todoTitle": "Todos",
       "bashTitle": "Shell",
       "backgroundTitle": "Background",
-      "backgroundDetail": "Stops when this turn ends.",
       "backgroundLogs": "Logs",
       "backgroundStop": "Stop",
       "backgroundEmpty": "No output yet.",
@@ -1301,6 +1320,7 @@
       "lspTitle": "LSP",
       "taskTitle": "Task",
       "diagramTitle": "Diagram",
+      "sleepTitle": "Wait",
       "taskChat": "Subagent chat",
       "taskParent": "Parent",
       "taskModelUnknown": "Unknown model",

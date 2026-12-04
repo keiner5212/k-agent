@@ -286,15 +286,9 @@ export const ContextUsage = (): ReactNode => {
             />
           </div>
           <ul className="context-usage-dialog__list">
-            {listBuckets.map((item) => (
-              <li key={item.id} className="context-usage-dialog__row">
-                <button
-                  type="button"
-                  className="context-usage-dialog__button"
-                  onClick={() =>
-                    setPreview({ id: item.id, text: breakdown.sections[item.id] ?? "" })
-                  }
-                >
+            {listBuckets.map((item) => {
+              const content = (
+                <>
                   <span className="context-usage-dialog__swatch" data-cat={item.id} />
                   <span className="context-usage-dialog__name">
                     {t(`chat.usage.categories.${item.id}`)}
@@ -302,9 +296,28 @@ export const ContextUsage = (): ReactNode => {
                   <span className="context-usage-dialog__amount">
                     {formatUsageTokens(item.tokens)}
                   </span>
-                </button>
-              </li>
-            ))}
+                </>
+              );
+              return (
+                <li key={item.id} className="context-usage-dialog__row">
+                  {item.id === "conversation" ? (
+                    <span className="context-usage-dialog__button context-usage-dialog__button--static">
+                      {content}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="context-usage-dialog__button"
+                      onClick={() =>
+                        setPreview({ id: item.id, text: breakdown.sections[item.id] ?? "" })
+                      }
+                    >
+                      {content}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </div>
       </Dialog>

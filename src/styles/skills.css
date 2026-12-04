@@ -304,6 +304,11 @@
   z-index: 2;
 }
 
+.line-editor--no-gutter .line-editor__textarea,
+.line-editor--no-gutter .line-editor__highlight {
+  left: 0;
+}
+
 .line-editor__gutter-inner {
   will-change: transform;
 }

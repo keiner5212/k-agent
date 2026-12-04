@@ -292,7 +292,6 @@ fn apply_reasoning(contract: &Contract, choices: &ChatRequestOptions, plan: &mut
         ModelReasoningSpec::Thinking {
             modes,
             default_mode,
-            locked_on,
             ..
         } => {
             let forced = if default_mode.is_empty() {
@@ -303,11 +302,7 @@ fn apply_reasoning(contract: &Contract, choices: &ChatRequestOptions, plan: &mut
             } else {
                 default_mode.clone()
             };
-            let mode = if *locked_on {
-                forced
-            } else {
-                allowed(choices.reasoning_mode.as_deref(), modes).unwrap_or(forced)
-            };
+            let mode = allowed(choices.reasoning_mode.as_deref(), modes).unwrap_or(forced);
             plan.enable_reasoning = mode != "disabled";
             plan.openai_thinking = Some(mode.clone());
             plan.anthropic_thinking_type = Some(mode);
@@ -347,12 +342,13 @@ fn apply_reasoning(contract: &Contract, choices: &ChatRequestOptions, plan: &mut
             default_mode,
             locked_on,
         } => {
-            let mode = if *locked_on {
-                "dynamic".to_string()
-            } else {
-                allowed(choices.reasoning_mode.as_deref(), modes)
-                    .unwrap_or_else(|| default_mode.clone())
-            };
+            let mode = allowed(choices.reasoning_mode.as_deref(), modes).unwrap_or_else(|| {
+                if *locked_on {
+                    "dynamic".to_string()
+                } else {
+                    default_mode.clone()
+                }
+            });
             let mode = mode.as_str();
             plan.gemini_budget = Some(if mode == "disabled" { 0 } else { -1 });
             plan.include_thoughts = mode != "disabled";
@@ -367,9 +363,9 @@ fn apply_reasoning(contract: &Contract, choices: &ChatRequestOptions, plan: &mut
         ModelReasoningSpec::Claude {
             thinking_modes,
             default_thinking,
-            locked_on,
             levels,
             default_level,
+            ..
         } => {
             let effort = allowed(choices.effort.as_deref(), levels).or_else(|| {
                 if default_level.is_empty() {
@@ -386,11 +382,8 @@ fn apply_reasoning(contract: &Contract, choices: &ChatRequestOptions, plan: &mut
             } else {
                 default_thinking.clone()
             };
-            let mut mode = if *locked_on {
-                forced
-            } else {
-                allowed(choices.reasoning_mode.as_deref(), thinking_modes).unwrap_or(forced)
-            };
+            let mut mode =
+                allowed(choices.reasoning_mode.as_deref(), thinking_modes).unwrap_or(forced);
             if contract.opus5_disable_limit
                 && mode == "disabled"
                 && matches!(effort.as_deref(), Some("xhigh" | "max"))
@@ -517,7 +510,10 @@ fn view_sampling(sampling: Sampling) -> SamplingView {
 fn temperature_for(sampling: Sampling, requested: Option<f64>) -> Option<f64> {
     match sampling {
         Sampling::Omit => None,
-        Sampling::Fixed(value) => Some(value),
+        Sampling::Fixed(fixed) => match requested {
+            Some(value) if value.is_finite() => Some(value.clamp(0.0, 2.0)),
+            _ => Some(fixed),
+        },
         Sampling::Range {
             min,
             max,
