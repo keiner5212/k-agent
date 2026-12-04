@@ -284,7 +284,15 @@ fn filename_matches(pattern: &str, name: &str) -> bool {
     name.eq_ignore_ascii_case(pattern)
 }
 
-fn spec_matches_path(spec: &LanguageServerSpec, path: &Path) -> bool {
+/// A file name is a stronger signal than an extension.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum MatchKind {
+    None,
+    Extension,
+    Filename,
+}
+
+fn match_kind(spec: &LanguageServerSpec, path: &Path) -> MatchKind {
     let name = path
         .file_name()
         .and_then(|value| value.to_str())
@@ -294,26 +302,39 @@ fn spec_matches_path(spec: &LanguageServerSpec, path: &Path) -> bool {
         .iter()
         .any(|pattern| filename_matches(pattern, name))
     {
-        return true;
+        return MatchKind::Filename;
     }
     let ext = path
         .extension()
         .and_then(|value| value.to_str())
         .map(|value| format!(".{}", value.to_ascii_lowercase()));
     match ext {
-        Some(ext) => spec
-            .extensions
-            .iter()
-            .any(|item| item.eq_ignore_ascii_case(&ext)),
-        None => false,
+        Some(ext)
+            if spec
+                .extensions
+                .iter()
+                .any(|item| item.eq_ignore_ascii_case(&ext)) =>
+        {
+            MatchKind::Extension
+        }
+        _ => MatchKind::None,
     }
 }
 
 pub(crate) fn specs_for_path(path: &Path) -> Result<Vec<&'static LanguageServerSpec>, LspError> {
-    Ok(catalog()?
+    let mut specs: Vec<(&'static LanguageServerSpec, MatchKind)> = catalog()?
         .iter()
-        .filter(|spec| spec_matches_path(spec, path))
-        .collect())
+        .filter_map(|spec| {
+            let kind = match_kind(spec, path);
+            if kind == MatchKind::None {
+                None
+            } else {
+                Some((spec, kind))
+            }
+        })
+        .collect();
+    specs.sort_by(|left, right| right.1.cmp(&left.1));
+    Ok(specs.into_iter().map(|(spec, _)| spec).collect())
 }
 
 pub(crate) fn language_id_for(path: &Path, spec: &LanguageServerSpec) -> String {

@@ -16,7 +16,7 @@ use super::{
 
 pub const NAME: &str = "background";
 
-const DESCRIPTION: &str = "Start one command in the workspace and keep it running until this turn ends, then kill it. `description` is required on every call: one short sentence, what this command does and why. Use this for a dev server or preview. Do not use bash for that. Do not append &, nohup, or disown. The command is the process itself, for example `npm run dev`. Returns the pid and output from the first 1200ms. The process is killed when the turn ends. Do not kill that pid. Do not use bash to stop it.";
+const DESCRIPTION: &str = "Start one command in the workspace and keep it running until this turn ends, then kill it. `description` is required on every call: one short sentence, what this command does and why. Use this for a dev server or preview. Do not use bash for that. Do not append &, nohup, or disown. The command is the process itself, for example `npm run dev`. Always write the output to a log file, for example `npm run dev > dev.log 2>&1`, so there is a log to read on a later turn. Returns the pid and the first output. The process is killed when the turn ends. Do not kill that pid. Do not use bash to stop it.";
 
 const STARTUP_WAIT: Duration = Duration::from_millis(1200);
 const LOG_CAP: usize = 256 * 1024;

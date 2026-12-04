@@ -8,3 +8,8 @@
 - A file revision that does not exist is not an empty file. The change bar counts a net only when the revision exists and holds that one path.
 - pnpm 11 reads its settings from pnpm-workspace.yaml, not .npmrc. The `minimum-release-age` line in .npmrc is dead, so the effective window is the 24h default.
 - The graphics stack is picked when the process starts. Settings that need it (hardware acceleration, GPU) are read from settings.json in Rust before the webview exists, so a change lands on the next start.
+- `src-tauri/catalog/models.json` has mixed formatting (arrays inline and expanded, mixed escapes). The catalog updater patches the entries it changes; rewriting the file is a 57k line diff.
+- The catalog agent prompt (src-tauri/src/catalog_agent.rs) follows the prompt enhancer style: a role line, then tagged sections. The chat prompts keep the per model shape from `shape_for`.
+- The line counts and the file diffs run in Rust (src-tauri/src/diff.rs, the `similar` crate). The TypeScript diff and its LCS are gone.
+- The `sleep` tool waits up to 900 seconds and ends early when the turn is cancelled.
+- The shipped mermaid checker cannot be rebuilt: `scripts/mermaid-check.mjs` is gone and the npm script runs the esbuild native binary through node. `src-tauri/resources/mermaid-check.cjs` still carries mermaid 12.0.0 and dompurify 3.4.14.

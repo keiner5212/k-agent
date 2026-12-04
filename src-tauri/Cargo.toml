@@ -1,6 +1,6 @@
 [package]
 name = "k-agent"
-version = "0.3.0"
+version = "0.3.1"
 description = "AI coding model orchestrator"
 authors = ["k-agent"]
 edition = "2021"
@@ -21,7 +21,8 @@ tauri-runtime = "~2.12.2"
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "serde"] }
 reqwest = { version = "0.13.4", default-features = false, features = ["json", "rustls", "stream", "gzip", "brotli", "zstd", "cookies"] }
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
+serde_json = { version = "1.0.151", features = ["preserve_order"] }
+similar = "2"
 dirs = "7"
 thiserror = "2.0.20"
 tokio = { version = "1.53.1", features = ["fs", "sync", "macros", "process", "io-util", "rt-multi-thread"] }

@@ -54,15 +54,41 @@ pub struct AskUserAnswerEntry {
 
 pub type AskUserAnswer = Vec<AskUserAnswerEntry>;
 
+/// A question the model asked, or a permission the app asked for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum AskKind {
+    Question,
+    ToolPermission,
+}
+
+struct PendingAsk {
+    sender: oneshot::Sender<AskUserAnswer>,
+    kind: AskKind,
+    session_id: Option<String>,
+}
+
 #[derive(Default)]
 pub struct AskUserRegistry {
-    pending: Mutex<HashMap<String, oneshot::Sender<AskUserAnswer>>>,
+    pending: Mutex<HashMap<String, PendingAsk>>,
 }
 
 impl AskUserRegistry {
-    pub fn insert(&self, key: String, sender: oneshot::Sender<AskUserAnswer>) {
+    pub fn insert(
+        &self,
+        key: String,
+        sender: oneshot::Sender<AskUserAnswer>,
+        kind: AskKind,
+        session_id: Option<String>,
+    ) {
         if let Ok(mut map) = self.pending.lock() {
-            map.insert(key, sender);
+            map.insert(
+                key,
+                PendingAsk {
+                    sender,
+                    kind,
+                    session_id,
+                },
+            );
         }
     }
 
@@ -71,8 +97,23 @@ impl AskUserRegistry {
             return false;
         };
         match map.remove(key) {
-            Some(tx) => {
-                let _ = tx.send(answer);
+            Some(pending) => {
+                if pending.kind == AskKind::ToolPermission {
+                    let allow_all = answer.iter().any(|entry| {
+                        entry.question_id == super::TOOL_PERMISSION_QUESTION_ID
+                            && !entry.skipped
+                            && entry
+                                .selected
+                                .iter()
+                                .any(|label| label == super::ALLOW_ALL_TOOLS_LABEL)
+                    });
+                    if allow_all {
+                        if let Some(session_id) = pending.session_id.as_deref() {
+                            super::apply_chat_allow_all(session_id, true);
+                        }
+                    }
+                }
+                let _ = pending.sender.send(answer);
                 true
             }
             None => false,
@@ -84,8 +125,8 @@ impl AskUserRegistry {
             return false;
         };
         match map.remove(key) {
-            Some(tx) => {
-                let _ = tx.send(Vec::new());
+            Some(pending) => {
+                let _ = pending.sender.send(Vec::new());
                 true
             }
             None => false,
@@ -96,8 +137,8 @@ impl AskUserRegistry {
         let Ok(mut map) = self.pending.lock() else {
             return;
         };
-        for (_, tx) in map.drain() {
-            let _ = tx.send(Vec::new());
+        for (_, pending) in map.drain() {
+            let _ = pending.sender.send(Vec::new());
         }
     }
 }
@@ -171,7 +212,15 @@ pub async fn execute_async(arguments: &str, ctx: &ToolContext<'_>) -> ToolOutcom
         Err(message) => return super::context_error(None, &message),
     };
     let call_id = ctx.call_id.clone();
-    let answer = ask_user_wait(ctx, &call_id, &questions, arguments, &ctx.thought_signature).await;
+    let answer = ask_user_wait(
+        ctx,
+        &call_id,
+        &questions,
+        arguments,
+        &ctx.thought_signature,
+        AskKind::Question,
+    )
+    .await;
     let text = format_answer(&questions, &answer);
     ToolOutcome {
         text,
@@ -196,9 +245,10 @@ pub async fn ask_user_wait(
     questions: &[AskUserQuestion],
     arguments: &str,
     thought_signature: &str,
+    kind: AskKind,
 ) -> AskUserAnswer {
     let (tx, rx) = oneshot::channel::<AskUserAnswer>();
-    ask_user_registry().insert(call_id.to_string(), tx);
+    ask_user_registry().insert(call_id.to_string(), tx, kind, ctx.session_id.clone());
 
     let payload = json!({
         "callId": call_id,

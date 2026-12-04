@@ -37,4 +37,4 @@ Refreshed on 2026-11-24
 
 ## Refresh
 
-Re-run `docs/prompts/update-model-catalog.md` when this snapshot is stale. Official provider docs only.
+Re-run `docs/prompts/update-model-catalog.md` when this snapshot is stale. Official provider docs only. The Providers panel has a button that does the same work for one provider.

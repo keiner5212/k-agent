@@ -18,6 +18,7 @@ type ReadOnlyEditorDialogProps = {
   lineNumbers?: number[];
   lineKinds?: LineKind[];
   language?: string;
+  hideLineNumbers?: boolean;
   onOpenChange: (open: boolean) => void;
 };
 
@@ -30,6 +31,7 @@ export const ReadOnlyEditorDialog = ({
   lineNumbers,
   lineKinds,
   language,
+  hideLineNumbers,
   onOpenChange,
 }: ReadOnlyEditorDialogProps): ReactNode => {
   const { t } = useTranslation();
@@ -59,6 +61,7 @@ export const ReadOnlyEditorDialog = ({
             lineKinds={lineKinds}
             path={path}
             language={language}
+            hideLineNumbers={hideLineNumbers}
           />
           <div className="form-actions">
             <GlassButton variant="secondary" onClick={() => onOpenChange(false)}>

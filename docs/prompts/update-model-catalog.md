@@ -2,6 +2,8 @@
 
 Re-run this prompt when `src-tauri/catalog/models.json` is stale. Do this work. Do not only propose a plan.
 
+The Providers panel has a button that runs this work for one provider. It uses the app generation model, gives it `internet_search`, `fetch_url`, and `update_model_catalog`, and writes `src-tauri/catalog/models.json` and the snapshot date. Run this prompt by hand when the button is not enough.
+
 Read `docs/model-catalog.md` and `src-tauri/src/catalog.rs` (`CatalogEntry`, `ModelRequestSpec`, `ModelReasoningSpec`) before editing. The bundled file is the list of models the app knows, matched by `id` or `aliases`, plus the wire contract in `request`. `https://models.dev/api.json` refreshes limits at runtime. It does not add models and it does not replace `request`. Do not use models.dev, OpenRouter, blogs, or leaderboards as a source.
 
 ## Source rule

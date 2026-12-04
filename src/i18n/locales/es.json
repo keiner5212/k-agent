@@ -429,10 +429,19 @@
       "close": "Cerrar",
       "open": "Ver {{count}} modelos de {{name}}"
     },
+    "catalogUpdate": {
+      "title": "Actualizar el catálogo de modelos",
+      "provider": "Proveedor: {{name}}. El modelo de generación de la app revisa la documentación oficial y escribe el archivo del catálogo.",
+      "run": "Ejecutar de nuevo",
+      "running": "Ejecutando",
+      "cancel": "Detener",
+      "noModel": "Elige un modelo de generación de la app en Ajustes."
+    },
     "actions": {
       "refresh": "Actualizar modelos",
       "refreshList": "Actualizar lista",
       "refreshModel": "Actualizar este modelo",
+      "updateCatalog": "Actualizar el catalogo de modelos",
       "edit": "Editar",
       "delete": "Eliminar",
       "addModel": "Añadir modelo",
@@ -855,6 +864,10 @@
       "diagram": {
         "label": "Diagrama",
         "description": "Escribe un diagrama Mermaid a partir de una descripcion. El chat muestra el fuente hasta que lo abras."
+      },
+      "sleep": {
+        "label": "Esperar",
+        "description": "Espera sin hacer nada, hasta 15 minutos. La espera termina cuando se cancela el turno."
       }
     },
     "delete": {
@@ -1139,7 +1152,7 @@
         "undo": "Retrocediendo el chat...",
         "redo": "Restaurando el ultimo turno...",
         "stop": "Deteniendo la respuesta...",
-        "help": "Abriendo la ayuda..."
+        "help": "Enviando la ayuda al chat..."
       },
       "busy": "El chat esta respondiendo. {{command}} puede esperar o interrumpir.",
       "interrupt": "Interrumpir y ejecutar",
@@ -1196,7 +1209,7 @@
         "description": "Resume el contexto viejo y conserva lo reciente"
       },
       "help": {
-        "description": "Abre la lista de issues de k-agent"
+        "description": "Envia la referencia de k-agent al chat"
       },
       "init": {
         "description": "Explora el proyecto y escribe AGENTS.md"
@@ -1217,6 +1230,8 @@
       "serviceTier": "Nivel de servicio",
       "temperature": "Temperatura",
       "temperatureDefault": "Por defecto de la app: {{value}}",
+      "fixedTemperature": "Este modelo documenta una temperatura fija de {{value}}. El valor que escribas se envía tal cual.",
+      "lockedMode": "Este modelo documenta un solo modo. El modo que elijas se envía tal cual.",
       "contractVerified": "Contrato verificado para este endpoint y modelo.",
       "contractUnknown": "No hay contrato verificado. Los campos no verificados no se envian.",
       "reasoningUnknown": "Los controles de razonamiento de este modelo no estan verificados.",
@@ -1237,6 +1252,11 @@
         "unsupported": "No hay un flag documentado para impedir el entrenamiento en este endpoint.",
         "unknown": "No hay un flag verificado de uso de datos para este endpoint."
       }
+    },
+    "allowAll": {
+      "label": "Permitir todo",
+      "description": "Ejecuta todas las tools de este chat sin preguntar. Incluye archivos fuera del workspace.",
+      "hint": "Permitir todas las tools de este chat"
     },
     "agent": {
       "label": "Agente",
@@ -1288,7 +1308,6 @@
       "todoTitle": "Tareas",
       "bashTitle": "Shell",
       "backgroundTitle": "Segundo plano",
-      "backgroundDetail": "Se detiene al terminar el turno.",
       "backgroundLogs": "Registros",
       "backgroundStop": "Detener",
       "backgroundEmpty": "Aun no hay salida.",
@@ -1301,6 +1320,7 @@
       "lspTitle": "LSP",
       "taskTitle": "Tarea",
       "diagramTitle": "Diagrama",
+      "sleepTitle": "Espera",
       "taskChat": "Chat del subagente",
       "taskParent": "Agente padre",
       "taskModelUnknown": "Modelo desconocido",

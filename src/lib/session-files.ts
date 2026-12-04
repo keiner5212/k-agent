@@ -44,8 +44,6 @@ export const toonFieldValue = (source: string, key: string): string => {
   return trimmed;
 };
 
-export { diffEditorValue, type DiffEditorValue, type DiffLineKind } from "./session-diff";
-
 export const readSessionAttachment = (sessionId: string, attachmentId: string) =>
   invoke<ChatAttachment>("read_session_attachment", {
     input: { sessionId, attachmentId },
@@ -78,62 +76,6 @@ type PathState = {
   deleted: boolean;
   firstSingle: boolean;
   lastSingle: boolean;
-};
-
-export const netLineChange = (
-  before: string,
-  after: string,
-): { added: number; removed: number } => {
-  if (before === after) return { added: 0, removed: 0 };
-  if (before.length === 0) return { added: lineCount(after), removed: 0 };
-  if (after.length === 0) return { added: 0, removed: lineCount(before) };
-  const oldLines = before.split("\n");
-  const newLines = after.split("\n");
-  if (oldLines.length * newLines.length > 4_000_000) {
-    return spanLineChange(oldLines, newLines);
-  }
-  const shared = lcsLength(oldLines, newLines);
-  return { added: newLines.length - shared, removed: oldLines.length - shared };
-};
-
-const lineCount = (text: string): number => (text.length === 0 ? 0 : text.split("\n").length);
-
-const lcsLength = (left: string[], right: string[]): number => {
-  const [short, long] = left.length <= right.length ? [left, right] : [right, left];
-  let prev = new Array<number>(short.length + 1).fill(0);
-  let curr = new Array<number>(short.length + 1).fill(0);
-  for (const line of long) {
-    for (let index = 0; index < short.length; index += 1) {
-      const other = short[index];
-      curr[index + 1] = line === other ? prev[index] + 1 : Math.max(curr[index], prev[index + 1]);
-    }
-    const swap = prev;
-    prev = curr;
-    curr = swap;
-    curr.fill(0);
-  }
-  return prev[short.length] ?? 0;
-};
-
-const spanLineChange = (
-  oldLines: string[],
-  newLines: string[],
-): { added: number; removed: number } => {
-  let start = 0;
-  while (
-    start < oldLines.length &&
-    start < newLines.length &&
-    oldLines[start] === newLines[start]
-  ) {
-    start += 1;
-  }
-  let oldEnd = oldLines.length;
-  let newEnd = newLines.length;
-  while (oldEnd > start && newEnd > start && oldLines[oldEnd - 1] === newLines[newEnd - 1]) {
-    oldEnd -= 1;
-    newEnd -= 1;
-  }
-  return { added: newEnd - start, removed: oldEnd - start };
 };
 
 export const collectSessionChanges = (messages: ChatMessage[]): SessionChangedFile[] => {

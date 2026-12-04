@@ -3,6 +3,9 @@ use std::path::{Path, PathBuf};
 
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use serde::{Deserialize, Serialize};
+
+/// A revision of a call that touched several files holds them all in one file.
+const MULTI_FILE_MARKER: &str = "===== ";
 use tauri::AppHandle;
 use thiserror::Error;
 use uuid::Uuid;
@@ -987,6 +990,82 @@ pub async fn read_session_file_revision(
     })
     .await
     .map_err(|e| SessionError::Io(e.to_string()))?
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CountChangedLinesInput {
+    pub session_id: String,
+    pub before_call_id: String,
+    pub after_call_id: String,
+    /// A deleted file has no after revision. That is a real empty file.
+    #[serde(default)]
+    pub after_empty: bool,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangedLines {
+    pub added: u32,
+    pub removed: u32,
+    /// False when a revision is missing or holds several files.
+    pub found: bool,
+}
+
+/// The net line change of one file, read from the session revisions.
+#[tauri::command]
+pub async fn count_changed_lines(
+    app: AppHandle,
+    input: CountChangedLinesInput,
+) -> Result<ChangedLines, SessionError> {
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let before = read_revision(&handle, &input.session_id, &input.before_call_id, "before")?;
+        let after = if input.after_empty {
+            Some(String::new())
+        } else {
+            read_revision(&handle, &input.session_id, &input.after_call_id, "after")?
+        };
+        let (Some(before), Some(after)) = (before, after) else {
+            return Ok(ChangedLines {
+                added: 0,
+                removed: 0,
+                found: false,
+            });
+        };
+        // A revision of a multi file call holds several files. The net would be wrong.
+        if before.starts_with(MULTI_FILE_MARKER) || after.starts_with(MULTI_FILE_MARKER) {
+            return Ok(ChangedLines {
+                added: 0,
+                removed: 0,
+                found: false,
+            });
+        }
+        let counts = crate::diff::line_counts(&before, &after);
+        Ok(ChangedLines {
+            added: counts.added,
+            removed: counts.removed,
+            found: true,
+        })
+    })
+    .await
+    .map_err(|e| SessionError::Io(e.to_string()))?
+}
+
+fn read_revision(
+    app: &AppHandle,
+    session_id: &str,
+    call_id: &str,
+    side: &str,
+) -> Result<Option<String>, SessionError> {
+    let clean = file_call_id(call_id)?;
+    let rel = format!("files/{clean}.{side}");
+    let path = session_dir(app, session_id)?.join(safe_rel_path(&rel)?);
+    if !path.exists() {
+        return Ok(None);
+    }
+    let content = std::fs::read_to_string(&path).map_err(|e| SessionError::Io(e.to_string()))?;
+    Ok(Some(content))
 }
 
 #[derive(Debug, Deserialize)]

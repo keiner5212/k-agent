@@ -668,11 +668,11 @@
         "method": "http",
         "archive": "zip",
         "urls": {
-          "linux-x64": "https://releases.hashicorp.com/terraform-ls/0.38.0/terraform-ls_0.38.0_linux_amd64.zip",
-          "linux-arm64": "https://releases.hashicorp.com/terraform-ls/0.38.0/terraform-ls_0.38.0_linux_arm64.zip",
-          "darwin-x64": "https://releases.hashicorp.com/terraform-ls/0.38.0/terraform-ls_0.38.0_darwin_amd64.zip",
-          "darwin-arm64": "https://releases.hashicorp.com/terraform-ls/0.38.0/terraform-ls_0.38.0_darwin_arm64.zip",
-          "windows-x64": "https://releases.hashicorp.com/terraform-ls/0.38.0/terraform-ls_0.38.0_windows_amd64.zip"
+          "linux-x64": "https://releases.hashicorp.com/terraform-ls/0.39.1/terraform-ls_0.39.1_linux_amd64.zip",
+          "linux-arm64": "https://releases.hashicorp.com/terraform-ls/0.39.1/terraform-ls_0.39.1_linux_arm64.zip",
+          "darwin-x64": "https://releases.hashicorp.com/terraform-ls/0.39.1/terraform-ls_0.39.1_darwin_amd64.zip",
+          "darwin-arm64": "https://releases.hashicorp.com/terraform-ls/0.39.1/terraform-ls_0.39.1_darwin_arm64.zip",
+          "windows-x64": "https://releases.hashicorp.com/terraform-ls/0.39.1/terraform-ls_0.39.1_windows_amd64.zip"
         }
       }
     }

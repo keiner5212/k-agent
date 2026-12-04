@@ -8,6 +8,25 @@ section. The release draft uses that section as its body.
 The entries say what changed and why it mattered, in the words of the person who
 had to live with it.
 
+## [0.3.1] - 2026-12-04
+
+### Fixed
+
+- The request options that could not be changed now can. The temperature and the thinking mode send the value you type, and the panel says that the provider documents a single value.
+- The change bar counts the lines a file really changed. The diff runs in Rust with a real diff engine, so a big file no longer falls back to a guess.
+- A language server no longer overlaps another one. A file name wins over an extension, so `docker-compose.yml` goes to the compose server and `playbook.yml` to the ansible one.
+- The background tool row no longer repeats "Stops when this turn ends." Only the description of the command stays.
+- The Terraform language server installs the current release.
+- The dependency audit passes again. `dompurify` below 3.5.0 could put a template expression back together when the sanitized text was parsed again, and it reached the chat through the markdown sanitizer and through mermaid. `minimatch` below 11.0.8 could be drowned by a crafted pattern, and it reached the build through eslint.
+
+### Added
+
+- Every agent prompt is XML for every model. The tags divide the prompt, the answer stays markdown.
+- `fetch_url` shows the icon of the page on the right of the tool row. The model never sees it.
+- The `sleep` tool waits up to 15 minutes and ends early when the turn is cancelled.
+- `/help` sends the app reference to the chat, so the agent can answer questions about k-agent.
+- The background tool asks for a log file, so there is something to read on a later turn.
+
 ## [0.3.0] - 2026-12-02
 
 ### Fixed
@@ -31,6 +50,7 @@ had to live with it.
 - The change bar lists every file a multi file patch touched, not only the first one.
 - `fetch_url` counts in tokens. The byte cap let through much more text than the token limit allowed.
 - The dependency audit passes again. `cross-spawn` and `ws` carried a command injection flaw and a memory exhaustion flaw, and both reached the build through the lint and test tooling.
+- The conversation row of the context dialog is not a link any more. The transcript is long and it changes while the dialog is open.
 
 ### Added
 
@@ -42,6 +62,10 @@ had to live with it.
 - The window can run without the GPU. Appearance has a switch that turns off hardware acceleration, for a window that comes up blank or flickers.
 - A machine with two graphics processors can pick one. Appearance lists the processors it found, and the choice lands on the next start.
 - A graphics change says so and offers a restart. The renderer is picked when the app starts, so the panel warns that a restart is pending and has a button that restarts the app right there.
+- The Providers panel updates the model catalog. A button per provider runs the catalog agent with the app generation model, so the snapshot no longer waits for the next release.
+- A chat can allow every tool. The switch next to the model request options turns the prompts off for that chat, and the permission prompt offers the same choice.
+- The permission prompt names the two grants. "Allow this tool" runs one tool for the chat, "Allow all tools for this chat" runs every tool for the chat.
+- The catalog updater writes only the two files it owns. The `update_model_catalog` tool merges the entries of one provider into `models.json` and sets the snapshot date, and it refuses every other path.
 
 ## [0.2.9] - 2026-11-24
 

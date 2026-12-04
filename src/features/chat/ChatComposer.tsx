@@ -26,7 +26,7 @@ import {
   preparePathAttachments,
 } from "@/lib/attachments";
 import { generateAppContent } from "@/lib/app-generation";
-import { openExternalUrl } from "@/lib/external-links";
+import { buildHelpDocument } from "@/lib/help-document";
 import { useChatStore } from "@/lib/chat";
 import { useComposerStore } from "@/lib/composer";
 import { resolveSelectedModel } from "@/lib/context-usage";
@@ -38,6 +38,7 @@ import { useSettingsStore } from "@/lib/settings";
 import { useSessionsStore } from "@/lib/sessions";
 import { useUndoRedoKeydown } from "@/lib/use-undo-redo-keydown";
 import { useUndoableText } from "@/lib/undoable-text";
+import { AllowAllToggle } from "./AllowAllToggle";
 import { AgentSelector } from "./AgentSelector";
 import { ComposerAttachments } from "./ComposerAttachments";
 import { ComposerShellChip } from "./ComposerModeChip";
@@ -48,8 +49,6 @@ import { StreamRate } from "./StreamRate";
 import { ModelRequestButton } from "./ModelRequestDialog";
 import { ModelSelector } from "./ModelSelector";
 import { useComposerFocusKeys } from "./use-composer-focus";
-
-const HELP_ISSUES_URL = "https://github.com/keiner5212/k-agent/issues";
 
 export const ChatComposer = (): ReactNode => {
   const { t } = useTranslation();
@@ -99,13 +98,11 @@ export const ChatComposer = (): ReactNode => {
   const runSlashAction = useCallback((commandId: string): void => {
     if (commandId === "help") {
       const sessionId = useSessionsStore.getState().activeSessionId;
-      if (sessionId) {
-        useSessionsStore.setState({ pendingCommand: { sessionId, commandId: "help" } });
-      }
-      void openExternalUrl(HELP_ISSUES_URL)
-        .catch((error: unknown) => {
-          console.warn("openExternalUrl failed", error);
-        })
+      if (!sessionId) return;
+      useSessionsStore.setState({ pendingCommand: { sessionId, commandId: "help" } });
+      void useSessionsStore
+        .getState()
+        .send(buildHelpDocument(), sessionId)
         .finally(() => {
           useSessionsStore.setState({ pendingCommand: null });
         });
@@ -343,6 +340,7 @@ export const ChatComposer = (): ReactNode => {
         {!shellMode ? <AgentSelector /> : null}
         {!shellMode ? <ModelSelector /> : null}
         {!shellMode ? <ModelRequestButton /> : null}
+        {!shellMode ? <AllowAllToggle /> : null}
         <StreamRate />
         <ContextUsage />
       </div>

@@ -61,6 +61,8 @@ permissions = [
   "allow-read-session-attachment",
   "allow-read-session-file-revision",
   "allow-rollback-files",
+  "allow-count-changed-lines",
+  "allow-diff-text",
   "allow-generate-session-title",
   "allow-summarize-conversation",
   "allow-generate-app-content",
@@ -68,6 +70,8 @@ permissions = [
   "allow-list-background-processes",
   "allow-read-background-log",
   "allow-stop-background-process",
+  "allow-set-chat-allow-all",
+  "allow-run-catalog-update",
 ]
 
 [[permission]]
@@ -396,6 +400,16 @@ description = "Restore workspace files from a session turn snapshot."
 commands.allow = ["rollback_files"]
 
 [[permission]]
+identifier = "allow-count-changed-lines"
+description = "Count the lines a file changed between two session revisions."
+commands.allow = ["count_changed_lines"]
+
+[[permission]]
+identifier = "allow-diff-text"
+description = "Diff two versions of a file for the editor."
+commands.allow = ["diff_text"]
+
+[[permission]]
 identifier = "allow-generate-session-title"
 description = "Generate a session title from the first message."
 commands.allow = ["generate_session_title"]
@@ -444,6 +458,16 @@ commands.allow = ["submit_ask_user_answer"]
 identifier = "allow-cancel-ask-user-answer"
 description = "Cancel a pending ask_user tool prompt."
 commands.allow = ["cancel_ask_user_answer"]
+
+[[permission]]
+identifier = "allow-set-chat-allow-all"
+description = "Turn the allow all tools mode on or off for one chat."
+commands.allow = ["set_chat_allow_all"]
+
+[[permission]]
+identifier = "allow-run-catalog-update"
+description = "Update the model catalog of one provider with the app generation model."
+commands.allow = ["run_catalog_update"]
 
 [[permission]]
 identifier = "allow-clear-app-cache"
