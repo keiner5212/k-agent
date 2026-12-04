@@ -8,6 +8,9 @@ minimumReleaseAgeExclude:
   - ws
 
 # Vulnerable transitive versions of cross-spawn (eslint) and ws (happy-dom).
+# DOMPurify below 3.5.0 can be tricked into rebuilding a template expression,
+# and mermaid depends on it, so the range is forced for every copy.
 overrides:
   cross-spawn: ^7.1.0
+  dompurify: ^3.5.1
   ws: ^8.23.0
