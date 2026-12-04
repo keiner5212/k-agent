@@ -510,39 +510,22 @@ struct OpenAiModelsResponse {
 }
 
 #[derive(Deserialize)]
-#[allow(dead_code)]
 struct OpenAiModel {
     id: String,
-    #[serde(default)]
-    context_window: Option<u64>,
-    #[serde(default)]
-    max_tokens: Option<u64>,
-    #[serde(default)]
-    display_name: Option<String>,
-    #[serde(default)]
-    family: Option<String>,
-    #[serde(default)]
-    multimodal: bool,
 }
 
 #[derive(Deserialize)]
-#[allow(dead_code)]
 struct OpenAiSingleModelResponse {
     id: String,
     #[serde(default)]
-    #[allow(dead_code)]
     context_window: Option<u64>,
     #[serde(default)]
-    #[allow(dead_code)]
     max_tokens: Option<u64>,
     #[serde(default)]
-    #[allow(dead_code)]
     display_name: Option<String>,
     #[serde(default)]
-    #[allow(dead_code)]
     family: Option<String>,
     #[serde(default)]
-    #[allow(dead_code)]
     multimodal: bool,
 }
 
@@ -552,7 +535,6 @@ struct AnthropicModelsResponse {
 }
 
 #[derive(Deserialize)]
-#[allow(dead_code)]
 struct AnthropicModel {
     id: String,
     #[serde(default)]
@@ -604,10 +586,7 @@ async fn save(path: &Path, providers: &[Provider]) -> Result<(), ProviderError> 
     }
     let json =
         serde_json::to_string_pretty(providers).map_err(|e| ProviderError::Parse(e.to_string()))?;
-    tokio::fs::write(path, json)
-        .await
-        .map_err(|e| ProviderError::Io(e.to_string()))?;
-    Ok(())
+    crate::paths::write_atomic(path, &json, false).map_err(ProviderError::Io)
 }
 
 async fn load_keys(path: &Path) -> Result<HashMap<String, String>, ProviderError> {
@@ -627,11 +606,7 @@ async fn save_keys(path: &Path, keys: &HashMap<String, String>) -> Result<(), Pr
     }
     let json =
         serde_json::to_string_pretty(keys).map_err(|e| ProviderError::Parse(e.to_string()))?;
-    tokio::fs::write(path, json)
-        .await
-        .map_err(|e| ProviderError::Io(e.to_string()))?;
-    crate::paths::set_user_private(path);
-    Ok(())
+    crate::paths::write_atomic(path, &json, true).map_err(ProviderError::Io)
 }
 
 fn secrets_dir(app: &AppHandle) -> Result<PathBuf, ProviderError> {
@@ -1341,6 +1316,62 @@ pub async fn refresh_provider_models(
     let updated = provider.clone();
     save_all(&app, &providers).await?;
     Ok(redact(updated))
+}
+
+/// The models the provider offers right now. The saved list is the fallback.
+pub(crate) async fn provider_model_ids(provider: &Provider) -> Vec<String> {
+    let saved: Vec<String> = provider
+        .models
+        .iter()
+        .map(|model| model.id.clone())
+        .collect();
+    let mut wire = provider.clone();
+    if bind_session_headers(None, None, &mut wire).is_err() {
+        return saved;
+    }
+    match fetch_models(&wire).await {
+        Ok(ids) if !ids.is_empty() => ids,
+        _ => saved,
+    }
+}
+
+/// Replace the models of a provider with the given ids, enriched with the catalog data.
+pub(crate) async fn sync_models(
+    app: &AppHandle,
+    provider: &Provider,
+    model_ids: &[String],
+) -> Result<Provider, ProviderError> {
+    let mut providers = load_all(app).await?;
+    let index = providers
+        .iter()
+        .position(|item| item.id == provider.id)
+        .ok_or_else(|| ProviderError::NotFound(provider.id.clone()))?;
+    let mut wire = providers[index].clone();
+    bind_session_headers(None, None, &mut wire)?;
+    let previous = wire.models.clone();
+    let models = enrich_models(app, &wire, model_ids, previous, detail_cores(app)).await;
+    providers[index].models = models;
+    providers[index].last_synced_at = Some(Utc::now().timestamp());
+    save_all(app, &providers).await?;
+    Ok(redact(providers[index].clone()))
+}
+
+/// The cores the model detail fetch may use. The setting wins over the hardware.
+fn detail_cores(app: &AppHandle) -> usize {
+    let configured = crate::load_ui_settings(app)
+        .and_then(|settings| {
+            settings
+                .get("maxWorkerCores")
+                .and_then(|value| value.as_u64())
+        })
+        .unwrap_or(0) as usize;
+    let hardware = std::thread::available_parallelism()
+        .map(|value| value.get())
+        .unwrap_or(1);
+    if configured == 0 {
+        return hardware.min(16);
+    }
+    hardware.min(configured.max(1))
 }
 
 #[tauri::command]

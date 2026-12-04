@@ -20,6 +20,19 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 const DIAG_WAIT: Duration = Duration::from_millis(700);
 const MAX_DIAGS: usize = 8;
 
+/// The methods the request command may send. Everything else is a write or a server command.
+const READ_ONLY_METHODS: &[&str] = &[
+    "textDocument/definition",
+    "textDocument/references",
+    "textDocument/hover",
+    "textDocument/documentSymbol",
+    "workspace/symbol",
+    "textDocument/implementation",
+    "textDocument/prepareCallHierarchy",
+    "callHierarchy/incomingCalls",
+    "callHierarchy/outgoingCalls",
+];
+
 pub struct LspHub {
     sessions: Mutex<HashMap<String, Arc<LspSession>>>,
 }
@@ -331,15 +344,25 @@ async fn request(session: &LspSession, method: &str, params: Value) -> Result<Va
             .map_err(|error| LspError::Message(error.to_string()))?;
         pending.insert(id, tx);
     }
-    {
-        let mut stdin = session.stdin.lock().await;
-        write_rpc(&mut stdin, &body).await?;
+    let outcome = async {
+        {
+            let mut stdin = session.stdin.lock().await;
+            write_rpc(&mut stdin, &body).await?;
+        }
+        tokio::time::timeout(REQUEST_TIMEOUT, rx)
+            .await
+            .map_err(|_| LspError::Message(format!("{method} timed out")))?
+            .map_err(|_| LspError::Message(format!("{method} canceled")))?
+            .map_err(LspError::Message)
     }
-    tokio::time::timeout(REQUEST_TIMEOUT, rx)
-        .await
-        .map_err(|_| LspError::Message(format!("{method} timed out")))?
-        .map_err(|_| LspError::Message(format!("{method} canceled")))?
-        .map_err(LspError::Message)
+    .await;
+    if outcome.is_err() {
+        // A request that never got an answer must not wait in the map forever.
+        if let Ok(mut pending) = session.pending.lock() {
+            pending.remove(&id);
+        }
+    }
+    outcome
 }
 
 async fn notify(session: &LspSession, method: &str, params: Value) -> Result<(), LspError> {
@@ -729,6 +752,11 @@ pub async fn lsp_request(
 ) -> Result<Value, LspError> {
     if !lsp_enabled(&app) {
         return Err(LspError::Disabled);
+    }
+    if !READ_ONLY_METHODS.contains(&method.as_str()) {
+        return Err(LspError::Message(format!(
+            "lsp method not allowed: {method}"
+        )));
     }
     let file = PathBuf::from(path.trim());
     if file.as_os_str().is_empty() {

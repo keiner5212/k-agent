@@ -2,13 +2,7 @@ import { resolveAppGenerationModel } from "@/lib/app-generation";
 import { create } from "zustand";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import i18n from "@/i18n";
-import {
-  agentRoster,
-  buildAgentsMdRules,
-  buildMcpTools,
-  buildWorkspaceNotes,
-  composeAgentSystem,
-} from "@/lib/agent-system";
+import { agentRoster, systemPromptParts } from "@/lib/agent-system";
 import { listAllBuiltinAgents, resolveAgentMeta } from "@/lib/builtin-agents";
 import { useAgentsMdStore } from "@/lib/agents-md";
 import { useAgentsStore } from "@/lib/agents";
@@ -18,7 +12,7 @@ import { ipcErrorMessage, isTauri } from "@/lib/platform";
 import { resolveOutgoingMentions } from "@/lib/resolve-outgoing-mentions";
 import { notifyResponseFinished } from "@/lib/notifications";
 import { promptShapeForModel } from "@/lib/prompt-shape";
-import { hostContextSection, loadHostContext } from "@/lib/app-context";
+import { loadHostContext } from "@/lib/app-context";
 import { composeSystemWithLanguage } from "@/lib/response-language";
 import { selectRequest, useSelectionStore } from "@/lib/selected-model";
 import { useSettingsStore } from "@/lib/settings";
@@ -419,18 +413,33 @@ const invokeWithTimeout = async <T>(command: string, ms: number): Promise<T> => 
 
 let persistQueue: Promise<void> = Promise.resolve();
 
+// Every change replaces the session object, so identity is the dirty flag.
+const lastPersisted = new Map<string, SessionRecord>();
+
 // A queued message that cannot start is retried a few times, then it waits for the user.
 const QUEUE_MAX_ATTEMPTS = 3;
 const queueAttempts = new Map<string, number>();
 
 const persistSnapshot = (snapshot: SessionsSnapshot): void => {
   if (!isTauri()) return;
-  const payload = persistableSnapshot(snapshot);
+  const changedIds: string[] = [];
+  const sessions = snapshot.sessions.map((session) => {
+    if (lastPersisted.get(session.id) === session) return { ...session, messages: [] };
+    lastPersisted.set(session.id, session);
+    changedIds.push(session.id);
+    return session;
+  });
+  for (const id of lastPersisted.keys()) {
+    if (!snapshot.sessions.some((session) => session.id === id)) lastPersisted.delete(id);
+  }
+  const payload = persistableSnapshot({ ...snapshot, sessions, changedIds });
   // Overlapping saves must finish in call order. A slower older save used to land last.
   persistQueue = persistQueue.then(async () => {
     try {
       await invoke("save_sessions", { snapshot: payload });
     } catch (error) {
+      // A lost save must not mark the sessions as written.
+      lastPersisted.clear();
       console.warn("sessions persist failed", error);
     }
   });
@@ -989,15 +998,16 @@ export const useSessionsStore = create<SessionsStore>((set, get) => ({
 
   clearPendingAsk: (callId) => {
     let sessionId: string | null = null;
-    const nextSessions = get().sessions.map((session) => ({
-      ...session,
-      messages: session.messages.map((message) => {
+    const nextSessions = get().sessions.map((session) => {
+      const messages = session.messages.map((message) => {
         if (message.pendingAsk?.callId !== callId) return message;
         sessionId = session.id;
         const { pendingAsk: _pending, ...rest } = message;
         return { ...rest, resumeTools: true };
-      }),
-    }));
+      });
+      if (messages.every((message, index) => message === session.messages[index])) return session;
+      return { ...session, messages };
+    });
     if (!sessionId) return;
     set({ sessions: nextSessions });
     void persistSnapshot(snapshotFromState(nextSessions, get().activeSessionId ?? sessionId));
@@ -1007,9 +1017,8 @@ export const useSessionsStore = create<SessionsStore>((set, get) => ({
     let sessionId: string | null = null;
     let assistantId: string | null = null;
     const denyText = "User denied access outside the workspace.";
-    const nextSessions = get().sessions.map((session) => ({
-      ...session,
-      messages: session.messages.map((message) => {
+    const nextSessions = get().sessions.map((session) => {
+      const messages = session.messages.map((message) => {
         if (message.pendingAsk?.callId !== callId) return message;
         sessionId = session.id;
         assistantId = message.id;
@@ -1024,8 +1033,10 @@ export const useSessionsStore = create<SessionsStore>((set, get) => ({
           }),
         }));
         return { ...withoutAskFlags(message), toolRounds, streaming: false };
-      }),
-    }));
+      });
+      if (messages.every((message, index) => message === session.messages[index])) return session;
+      return { ...session, messages };
+    });
     if (!sessionId || !assistantId) return false;
     set({ sessions: nextSessions });
     void persistSnapshot(snapshotFromState(nextSessions, get().activeSessionId ?? sessionId));
@@ -1424,16 +1435,6 @@ export const useSessionsStore = create<SessionsStore>((set, get) => ({
       const loadedSkills = loadedSkillNamesFromMessages(historyMessages);
       const shape = promptShapeForModel(selection.modelId);
       const readBeforeEdit = useSettingsStore.getState().readBeforeEdit;
-      const baseSystem = composeAgentSystem(
-        agent,
-        skillContexts,
-        loadedSkills,
-        agentRoster(agentContexts, agent?.name ?? ""),
-        shape,
-        readBeforeEdit,
-      );
-      const rules = buildAgentsMdRules(useAgentsMdStore.getState().files, shape);
-      const mcp = buildMcpTools(useMcpServersStore.getState().servers, shape);
       let notes = "";
       if (workspaceMemoryEnabled && isTauri()) {
         try {
@@ -1442,15 +1443,26 @@ export const useSessionsStore = create<SessionsStore>((set, get) => ({
           console.warn("read_workspace_notes failed", error);
         }
       }
-      const notesBlock = buildWorkspaceNotes(workspaceMemoryEnabled, notes, shape);
-      const environment = hostContextSection(await loadHostContext(), shape);
+      const parts = systemPromptParts({
+        agent,
+        skillContexts,
+        loadedSkills,
+        roster: agentRoster(agentContexts, agent?.name ?? ""),
+        mcpServers: useMcpServersStore.getState().servers,
+        workspaceMemoryEnabled,
+        notes,
+        agentsMdFiles: useAgentsMdStore.getState().files,
+        hostBody: await loadHostContext(),
+        shape,
+        readBeforeEdit,
+      });
       const system = composeSystemWithLanguage(
-        [baseSystem, mcp, notesBlock].filter((part) => part.length > 0).join("\n\n"),
+        parts.base,
         forceResponseLanguage,
         responseLanguage,
-        rules,
+        parts.rules,
         shape,
-        environment,
+        parts.environment,
       );
       const toolNames = agent?.tools ?? [];
       if (!replay) {

@@ -14,7 +14,7 @@ const shortPath = (path: string): string => {
   const home = posix.includes("/home/") ? posix.replace(/^\/home\/[^/]+/, "~") : posix;
   const parts = home.split("/").filter(Boolean);
   if (parts.length <= 3) return path;
-  return `…/${parts.slice(-2).join("/")}`;
+  return `.../${parts.slice(-2).join("/")}`;
 };
 
 export const ContextStrip = (): ReactNode => {

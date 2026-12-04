@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { runRenderMarkdownJob } from "@/lib/jobs";
 import { MermaidPreviewDialog } from "@/features/chat/MermaidPreviewDialog";
@@ -85,11 +85,15 @@ export const ChatMarkdown = ({ content }: ChatMarkdownProps): ReactNode => {
     });
   };
 
+  const shown = useMemo(
+    () => withCodeCopy(html, copyLabel, viewLabel),
+    [html, copyLabel, viewLabel],
+  );
+
   if (content.length === 0) return null;
   if (html.length === 0) {
     return <div className="chat-message__content">{content}</div>;
   }
-  const shown = withCodeCopy(html, copyLabel, viewLabel);
   return (
     <>
       <div

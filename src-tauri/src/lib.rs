@@ -117,7 +117,10 @@ impl CancelRegistry {
     ) -> (std::sync::Arc<AtomicBool>, oneshot::Receiver<()>) {
         let (tx, rx) = oneshot::channel();
         let flag = std::sync::Arc::new(AtomicBool::new(false));
-        let mut handles = self.handles.lock().expect("cancel lock poisoned");
+        let mut handles = self
+            .handles
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         if let Some(previous) = handles.insert(
             id,
             CancelEntry {
@@ -134,7 +137,10 @@ impl CancelRegistry {
     }
 
     pub(crate) fn cancel(&self, id: &str) -> bool {
-        let mut handles = self.handles.lock().expect("cancel lock poisoned");
+        let mut handles = self
+            .handles
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let Some(entry) = handles.get_mut(id) else {
             return false;
         };
@@ -146,7 +152,10 @@ impl CancelRegistry {
     }
 
     pub(crate) fn clear(&self, id: &str, flag: &std::sync::Arc<AtomicBool>) {
-        let mut handles = self.handles.lock().expect("cancel lock poisoned");
+        let mut handles = self
+            .handles
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let same_turn = handles
             .get(id)
             .is_some_and(|entry| std::sync::Arc::ptr_eq(&entry.flag, flag));

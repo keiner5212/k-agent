@@ -6,7 +6,6 @@ import {
   sanitizeSessionRecord,
   sanitizeSessionsSnapshot,
   sessionMessages,
-  stripOrdinaryToolOutputs,
   cutIndexUnderLimit,
   forgottenMessageIds,
   mergeKeptBlocks,
@@ -267,10 +266,6 @@ describe("context memory", () => {
     const folded = summaryTranscript([{ id: "model-summary", role: "user", content: previous }]);
     expect(folded.includes("the goal")).toBe(true);
     expect(folded.includes("skill body")).toBe(false);
-    const stripped = stripOrdinaryToolOutputs(message);
-    expect(stripped.toolRounds?.[0]?.calls[0]?.output).toBe("[omitted]");
-    expect(stripped.toolRounds?.[0]?.calls[1]?.output).toBe("agent report");
-    expect(stripped.toolRounds?.[0]?.calls[2]?.output).toBe("skill body");
   });
 
   it("keeps the first line and the recent tail inside the transcript budget", () => {

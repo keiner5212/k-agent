@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { MessageSquarePlus, Trash2 } from "lucide-react";
 import { GlassButton } from "@/components/GlassButton";
@@ -69,59 +69,61 @@ type SessionItemProps = {
   onDelete: () => void;
 };
 
-const SessionItem = ({
-  title,
-  untitled,
-  preview,
-  active,
-  onSelect,
-  onDelete,
-}: SessionItemProps): ReactNode => {
-  const { t } = useTranslation();
-  const [reveal, setReveal] = useState(false);
-  const prevTitleRef = useRef(title);
-  const previewText =
-    preview.trim().length > 0 ? titleFromFirstMessage(preview) : t("sessions.noPreview");
-  const display = title.trim().length > 0 ? title : untitled;
+const SessionItem = memo(
+  ({ title, untitled, preview, active, onSelect, onDelete }: SessionItemProps): ReactNode => {
+    const { t } = useTranslation();
+    const [reveal, setReveal] = useState(false);
+    const prevTitleRef = useRef(title);
+    const previewText =
+      preview.trim().length > 0 ? titleFromFirstMessage(preview) : t("sessions.noPreview");
+    const display = title.trim().length > 0 ? title : untitled;
 
-  useLayoutEffect(() => {
-    const wasEmpty = prevTitleRef.current.trim().length === 0;
-    prevTitleRef.current = title;
-    if (wasEmpty && title.trim().length > 0) {
-      setReveal(true);
-    }
-  }, [title]);
+    useLayoutEffect(() => {
+      const wasEmpty = prevTitleRef.current.trim().length === 0;
+      prevTitleRef.current = title;
+      if (wasEmpty && title.trim().length > 0) {
+        setReveal(true);
+      }
+    }, [title]);
 
-  return (
-    <li className="sessions-sidebar__item-wrap" data-active={active ? "true" : "false"}>
-      <button type="button" className="sessions-sidebar__item" onClick={onSelect}>
-        <span
-          className={
-            reveal
-              ? "sessions-sidebar__item-title sessions-sidebar__item-title--reveal"
-              : "sessions-sidebar__item-title"
-          }
-          onAnimationEnd={() => setReveal(false)}
+    return (
+      <li className="sessions-sidebar__item-wrap" data-active={active ? "true" : "false"}>
+        <button type="button" className="sessions-sidebar__item" onClick={onSelect}>
+          <span
+            className={
+              reveal
+                ? "sessions-sidebar__item-title sessions-sidebar__item-title--reveal"
+                : "sessions-sidebar__item-title"
+            }
+            onAnimationEnd={() => setReveal(false)}
+          >
+            {display}
+          </span>
+          <span className="sessions-sidebar__item-preview">{previewText}</span>
+        </button>
+        <IconButton
+          label={t("sessions.delete")}
+          className="sessions-sidebar__item-delete"
+          onMouseDown={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            onDelete();
+          }}
         >
-          {display}
-        </span>
-        <span className="sessions-sidebar__item-preview">{previewText}</span>
-      </button>
-      <IconButton
-        label={t("sessions.delete")}
-        className="sessions-sidebar__item-delete"
-        onMouseDown={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-        }}
-        onClick={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          onDelete();
-        }}
-      >
-        <Trash2 size={14} strokeWidth={1.75} />
-      </IconButton>
-    </li>
-  );
-};
+          <Trash2 size={14} strokeWidth={1.75} />
+        </IconButton>
+      </li>
+    );
+  },
+  // The handlers come from the store and never change. A stream paint only
+  // moves the preview of the active session, so the other rows skip the render.
+  (left, right) =>
+    left.title === right.title &&
+    left.untitled === right.untitled &&
+    left.preview === right.preview &&
+    left.active === right.active,
+);

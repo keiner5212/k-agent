@@ -4,10 +4,11 @@ import { Folder, FileText, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react"
 import { GlassButton } from "@/components/GlassButton";
 import { IconButton } from "@/components/IconButton";
 import { Table, type TableColumn } from "@/components/Table";
-import { highlightMatch } from "@/lib/highlight";
+import { highlightMatch, matchesQuery } from "@/lib/highlight";
 import { builtinAgentContext } from "@/lib/builtin-agents";
 import { useAgentsStore } from "@/lib/agents";
 import { useSkillsStore } from "@/lib/skills";
+import { nextTabIndex, tabStep } from "@/lib/tab-strip";
 import { hydrateWorkspaceConfig } from "@/lib/workspace-config";
 import { formatContextWindow } from "@/types/providers";
 import type { AgentContext as AgentContextType, AgentMeta, AgentSkillRef } from "@/types/agents";
@@ -76,7 +77,25 @@ export const AgentsPanel = ({ query }: AgentsPanelProps): ReactNode => {
 
       {error ? <p className="form-error">{error}</p> : null}
 
-      <div className="skills-panel__tabs" role="tablist">
+      <div
+        className="skills-panel__tabs"
+        role="tablist"
+        onKeyDown={(event) => {
+          const step = tabStep(event.key);
+          if (step === 0) return;
+          event.preventDefault();
+          const next = nextTabIndex(
+            tabs.length,
+            tabs.findIndex((entry) => entry.id === tab),
+            step,
+            (index) => tabs[index]?.available === true,
+          );
+          const entry = tabs[next];
+          if (!entry) return;
+          setTab(entry.id);
+          event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+        }}
+      >
         {tabs.map((entry) => {
           const labelKey =
             entry.id === "default" ? "agents.context.default" : "agents.context.global";
@@ -84,10 +103,12 @@ export const AgentsPanel = ({ query }: AgentsPanelProps): ReactNode => {
           return (
             <button
               key={entry.id}
+              id={`agents-panel-tab-${entry.id}`}
               type="button"
               role="tab"
               aria-selected={isActive}
               aria-controls="agents-panel-tab-panel"
+              tabIndex={isActive ? 0 : -1}
               disabled={!entry.available}
               className="skills-panel__tab"
               data-active={isActive ? "true" : "false"}
@@ -100,18 +121,26 @@ export const AgentsPanel = ({ query }: AgentsPanelProps): ReactNode => {
         })}
       </div>
 
-      <div id="agents-panel-tab-panel" role="tabpanel" className="skills-panel__panel" key={tab}>
+      <div
+        id="agents-panel-tab-panel"
+        role="tabpanel"
+        aria-labelledby={`agents-panel-tab-${tab}`}
+        className="skills-panel__panel"
+        key={tab}
+      >
         {tab === "default" ? (
           <AgentContextView
             context={builtinContext}
             readOnly
             hint={t("agents.builtin.hint")}
+            query={query}
             onEdit={setDefaultEditTarget}
             onEditPersonality={setDefaultViewTarget}
           />
         ) : active ? (
           <AgentContextView
             context={active}
+            query={query}
             onCreate={() => setCreateOpen(true)}
             onEdit={setEditTarget}
             onEditPersonality={setPersonalityTarget}
@@ -218,6 +247,7 @@ export const AgentsPanel = ({ query }: AgentsPanelProps): ReactNode => {
 
 type AgentContextViewProps = {
   context: AgentContextType;
+  query: string;
   readOnly?: boolean;
   hint?: string;
   onCreate?: () => void;
@@ -228,6 +258,7 @@ type AgentContextViewProps = {
 
 const AgentContextView = ({
   context,
+  query,
   readOnly = false,
   hint,
   onCreate,
@@ -236,13 +267,17 @@ const AgentContextView = ({
   onDelete,
 }: AgentContextViewProps): ReactNode => {
   const { t } = useTranslation();
+  const rows = useMemo(
+    () => context.agents.filter((agent) => matchesQuery([agent.name, agent.description], query)),
+    [context.agents, query],
+  );
   const columns = useMemo(
     (): TableColumn<AgentMeta>[] => [
       {
         id: "name",
         header: t("agents.table.name"),
         className: "data-table__name",
-        render: (agent) => agent.name,
+        render: (agent) => highlightMatch(agent.name, query),
       },
       {
         id: "description",
@@ -253,7 +288,9 @@ const AgentContextView = ({
           "data-empty": agent.description.trim() ? undefined : "true",
         }),
         render: (agent) =>
-          agent.description.trim() ? agent.description : t("agents.table.noDescription"),
+          agent.description.trim()
+            ? highlightMatch(agent.description, query)
+            : t("agents.table.noDescription"),
       },
       {
         id: "tokens",
@@ -299,7 +336,7 @@ const AgentContextView = ({
         ),
       },
     ],
-    [onDelete, onEdit, onEditPersonality, readOnly, t],
+    [onDelete, onEdit, onEditPersonality, query, readOnly, t],
   );
 
   return (
@@ -324,10 +361,12 @@ const AgentContextView = ({
       {hint ? <p className="skill-context__hint">{hint}</p> : null}
       {context.agents.length === 0 ? (
         <p className="skill-context__empty">{t("agents.empty")}</p>
+      ) : rows.length === 0 ? (
+        <p className="skill-context__empty">{t("agents.noMatches")}</p>
       ) : (
         <Table
           columns={columns}
-          rows={context.agents}
+          rows={rows}
           rowKey={(agent) => agent.id}
           rowTitle={(agent) => agent.path}
           layout="fixed"

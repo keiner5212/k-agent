@@ -664,41 +664,27 @@ async fn dumps_tool_examples() {
         write_stats(SLEEP_TOOL_NAME, &stats, &outcome, &ctx_docs);
     }
 
-    // update_model_catalog: a fake k-agent checkout in the scratch dir. The
-    // scope registry is the only way into the tool, so the test registers one
-    // for a test session id.
+    // update_model_catalog: the scope registry is the only way into the tool, so
+    // the test registers one for a test session id. The tool writes the user
+    // catalog of the provider.
     {
-        let checkout = scratch.join("checkout");
-        fs::create_dir_all(checkout.join("src-tauri/catalog")).unwrap();
-        fs::create_dir_all(checkout.join("src-tauri/src")).unwrap();
-        fs::create_dir_all(checkout.join("docs")).unwrap();
         fs::write(
-            checkout.join("src-tauri/Cargo.toml"),
-            "[package]\nname = \"k-agent\"\nversion = \"0.3.0\"\n",
-        )
-        .unwrap();
-        fs::write(checkout.join("src-tauri/src/catalog.rs"), "// catalog\n").unwrap();
-        fs::write(
-            checkout.join("src-tauri/catalog/models.json"),
-            "[\n  {\n    \"id\": \"openai/gpt-5\",\n    \"displayName\": \"GPT-5\",\n    \"contextWindow\": 400000,\n    \"maxOutputTokens\": 128000,\n    \"input\": [\"text\"],\n    \"output\": [\"text\"],\n    \"request\": {\n      \"known\": true,\n      \"native\": [\"openai\"]\n    }\n  }\n]\n",
-        )
-        .unwrap();
-        fs::write(
-            checkout.join("docs/model-catalog.md"),
-            "# Model catalog\n\n## Catalog snapshot\n\nRefreshed on 2026-01-01\n",
+            scratch.join("catalog.json"),
+            "[\n  {\n    \"id\": \"gpt-5\",\n    \"displayName\": \"GPT-5\",\n    \"contextWindow\": 400000,\n    \"maxOutputTokens\": 128000,\n    \"input\": [\"text\"],\n    \"output\": [\"text\"],\n    \"request\": {\n      \"known\": true,\n      \"native\": [\"openai\"]\n    }\n  }\n]\n",
         )
         .unwrap();
         k_agent_lib::tools::set_catalog_scope(
             "catalog-tool-example",
             k_agent_lib::tools::CatalogScope {
                 provider_id: "openai".to_string(),
-                prefix: "openai".to_string(),
-                root: checkout,
+                models: vec!["gpt-5".to_string(), "gpt-5.1".to_string()],
+                entries: vec![],
+                catalog_path: scratch.join("catalog.json"),
             },
         );
         let mut ctx_catalog = ToolContext::for_test(scratch.clone(), parallelism);
         ctx_catalog.session_id = Some("catalog-tool-example".to_string());
-        let args = r#"{"models":[{"id":"openai/gpt-5","contextWindow":400001},{"id":"openai/gpt-5.1","displayName":"GPT-5.1","contextWindow":400000,"maxOutputTokens":128000,"input":["text"],"output":["text"],"request":{"known":true,"native":["openai"]}}]}"#;
+        let args = r#"{"models":[{"id":"gpt-5","contextWindow":400001},{"id":"gpt-5.1","displayName":"GPT-5.1","contextWindow":400000,"maxOutputTokens":128000,"input":["text"],"output":["text"],"request":{"known":true,"native":["openai"]}}]}"#;
         let (stats, outcome) =
             measure(async { execute(UPDATE_MODEL_CATALOG_TOOL_NAME, args, &ctx_catalog).await })
                 .await;

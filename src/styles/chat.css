@@ -775,14 +775,6 @@ button.change-bar__stat:focus-visible {
 }
 
 .context-usage-dialog {
-  --cat-systemPrompt: #8b919a;
-  --cat-languageDirective: #facc15;
-  --cat-toolDefinitions: #c4b5fd;
-  --cat-rules: #86efac;
-  --cat-skills: #e8c4a8;
-  --cat-mcpTools: #e879f9;
-  --cat-subagentDefinitions: #38bdf8;
-  --cat-conversation: #fb923c;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -830,35 +822,35 @@ button.change-bar__stat:focus-visible {
 }
 
 .context-usage-dialog [data-cat="systemPrompt"] {
-  background-color: var(--cat-systemPrompt);
+  background-color: var(--context-cat-system-prompt);
 }
 
 .context-usage-dialog [data-cat="languageDirective"] {
-  background-color: var(--cat-languageDirective);
+  background-color: var(--context-cat-language-directive);
 }
 
 .context-usage-dialog [data-cat="toolDefinitions"] {
-  background-color: var(--cat-toolDefinitions);
+  background-color: var(--context-cat-tool-definitions);
 }
 
 .context-usage-dialog [data-cat="rules"] {
-  background-color: var(--cat-rules);
+  background-color: var(--context-cat-rules);
 }
 
 .context-usage-dialog [data-cat="skills"] {
-  background-color: var(--cat-skills);
+  background-color: var(--context-cat-skills);
 }
 
 .context-usage-dialog [data-cat="mcpTools"] {
-  background-color: var(--cat-mcpTools);
+  background-color: var(--context-cat-mcp-tools);
 }
 
 .context-usage-dialog [data-cat="subagentDefinitions"] {
-  background-color: var(--cat-subagentDefinitions);
+  background-color: var(--context-cat-subagent-definitions);
 }
 
 .context-usage-dialog [data-cat="conversation"] {
-  background-color: var(--cat-conversation);
+  background-color: var(--context-cat-conversation);
 }
 
 .context-usage-dialog__list {
@@ -1069,8 +1061,8 @@ button.change-bar__stat:focus-visible {
 }
 
 .chat-message--user.chat-message--shell {
-  border-color: color-mix(in oklch, #5fd99e 38%, var(--border));
-  background-color: color-mix(in oklch, #5fd99e 8%, var(--surface-elevated));
+  border-color: color-mix(in oklch, var(--shell-accent) 38%, var(--border));
+  background-color: color-mix(in oklch, var(--shell-accent) 8%, var(--surface-elevated));
 }
 
 .chat-message--assistant {
@@ -1698,7 +1690,7 @@ button.change-bar__stat:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  padding: 2px var(--space-2);
+  padding: var(--space-half) var(--space-2);
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
   font-size: var(--text-xs);
@@ -1710,7 +1702,7 @@ button.change-bar__stat:focus-visible {
   align-items: center;
   width: fit-content;
   margin-top: var(--space-2);
-  padding: 2px var(--space-2);
+  padding: var(--space-half) var(--space-2);
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
   font-size: var(--text-xs);
@@ -2318,7 +2310,7 @@ button.change-bar__stat:focus-visible {
 
 .composer-queue__mode {
   flex-shrink: 0;
-  color: #5fd99e;
+  color: var(--shell-accent);
   font-family: var(--font-mono);
   font-weight: var(--weight-semibold);
 }
@@ -2674,7 +2666,7 @@ button.change-bar__stat:focus-visible {
   align-items: center;
   gap: var(--space-1);
   max-width: 14rem;
-  padding: 2px var(--space-1) 2px var(--space-2);
+  padding: var(--space-half) var(--space-1) var(--space-half) var(--space-2);
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
   background-color: var(--surface-elevated);
@@ -2736,8 +2728,8 @@ button.change-bar__stat:focus-visible {
 }
 
 .chat-composer[data-mode="shell"] {
-  background-color: color-mix(in oklch, #07140c 48%, var(--background));
-  border-top-color: color-mix(in oklch, #3d9970 32%, var(--border));
+  background-color: color-mix(in oklch, var(--shell-surface) 48%, var(--background));
+  border-top-color: color-mix(in oklch, var(--shell-accent-dim) 32%, var(--border));
 }
 
 .question-dialog .btn,
@@ -2754,7 +2746,7 @@ button.change-bar__stat:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  padding: 2px var(--space-2);
+  padding: var(--space-half) var(--space-2);
   border-radius: var(--radius-pill);
   font-size: var(--text-2xs);
   font-weight: var(--weight-semibold);
@@ -2762,9 +2754,9 @@ button.change-bar__stat:focus-visible {
   text-transform: uppercase;
   flex-shrink: 0;
   user-select: none;
-  color: #5fd99e;
-  background-color: color-mix(in oklch, #3d9970 18%, transparent);
-  border: 1px solid color-mix(in oklch, #3d9970 42%, transparent);
+  color: var(--shell-accent);
+  background-color: color-mix(in oklch, var(--shell-accent-dim) 18%, transparent);
+  border: 1px solid color-mix(in oklch, var(--shell-accent-dim) 42%, transparent);
 }
 
 .composer-shell-chip__icon {
@@ -2794,11 +2786,11 @@ button.change-bar__stat:focus-visible {
 }
 
 .chat-composer__input-stack[data-mode="shell"] {
-  background-color: color-mix(in oklch, #07140c 72%, var(--surface-elevated));
-  border-color: color-mix(in oklch, #3d9970 38%, var(--border));
+  background-color: color-mix(in oklch, var(--shell-surface) 72%, var(--surface-elevated));
+  border-color: color-mix(in oklch, var(--shell-accent-dim) 38%, var(--border));
   box-shadow:
-    inset 0 0 0 1px color-mix(in oklch, #5fd99e 8%, transparent),
-    0 0 24px color-mix(in oklch, #3d9970 12%, transparent);
+    inset 0 0 0 1px color-mix(in oklch, var(--shell-accent) 8%, transparent),
+    0 0 24px color-mix(in oklch, var(--shell-accent-dim) 12%, transparent);
 }
 
 .chat-composer__input-stack[data-mode="shell"]::after {
@@ -2809,7 +2801,7 @@ button.change-bar__stat:focus-visible {
   border-radius: inherit;
   background: repeating-linear-gradient(
     0deg,
-    color-mix(in oklch, #5fd99e 6%, transparent) 0,
+    color-mix(in oklch, var(--shell-accent) 6%, transparent) 0,
     transparent 1px,
     transparent 3px
   );
@@ -2826,8 +2818,8 @@ button.change-bar__stat:focus-visible {
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
-  color: #5fd99e;
-  text-shadow: 0 0 12px color-mix(in oklch, #5fd99e 45%, transparent);
+  color: var(--shell-accent);
+  text-shadow: 0 0 12px color-mix(in oklch, var(--shell-accent) 45%, transparent);
 }
 
 .chat-composer__input-stack[data-mode="shell"] .chat-composer__input-backdrop,
@@ -2837,32 +2829,32 @@ button.change-bar__stat:focus-visible {
 }
 
 .chat-composer__input-stack[data-mode="shell"] .chat-composer__input-backdrop {
-  color: #c9f5dc;
+  color: var(--shell-text);
 }
 
 .chat-composer__input-stack[data-mode="shell"] .chat-composer__input--mentions {
   color: transparent;
   -webkit-text-fill-color: transparent;
-  caret-color: #5fd99e;
+  caret-color: var(--shell-accent);
 }
 
 .chat-composer__input-stack[data-mode="shell"] .chat-composer__input-placeholder {
-  color: color-mix(in oklch, #5fd99e 50%, var(--text-muted));
+  color: color-mix(in oklch, var(--shell-accent) 50%, var(--text-muted));
 }
 
 .chat-composer__input-stack[data-mode="shell"] .chat-composer__mention {
-  color: #9ef0c4;
-  background-color: color-mix(in oklch, #3d9970 22%, transparent);
+  color: var(--shell-accent-soft);
+  background-color: color-mix(in oklch, var(--shell-accent-dim) 22%, transparent);
 }
 
 .chat-composer__send--shell {
   background: linear-gradient(
     145deg,
-    color-mix(in oklch, #5fd99e 88%, #0a1a0a),
-    color-mix(in oklch, #3d9970 92%, #07140c)
+    color-mix(in oklch, var(--shell-accent) 88%, var(--shell-surface-deep)),
+    color-mix(in oklch, var(--shell-accent-dim) 92%, var(--shell-surface))
   );
-  border-color: color-mix(in oklch, #5fd99e 55%, transparent);
-  color: #07140c;
+  border-color: color-mix(in oklch, var(--shell-accent) 55%, transparent);
+  color: var(--shell-surface);
 }
 
 :root[data-animations="disabled"] .composer-shell-chip--enter,
@@ -2884,8 +2876,8 @@ button.change-bar__stat:focus-visible {
 }
 
 :root[data-translucent="true"] .chat-message--user.chat-message--shell {
-  background-color: color-mix(in oklch, #5fd99e 10%, transparent);
-  border-color: color-mix(in oklch, #5fd99e 50%, var(--frost-border));
+  background-color: color-mix(in oklch, var(--shell-accent) 10%, transparent);
+  border-color: color-mix(in oklch, var(--shell-accent) 50%, var(--frost-border));
 }
 
 :root[data-translucent="true"] .chat-composer__input-stack {
@@ -2910,7 +2902,7 @@ button.change-bar__stat:focus-visible {
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  background-color: color-mix(in oklch, #07140c 88%, #000);
+  background-color: color-mix(in oklch, var(--shell-surface) 88%, var(--shell-void));
   border-top: 1px solid var(--border);
   font-family: var(--font-mono);
 }
@@ -2921,18 +2913,18 @@ button.change-bar__stat:focus-visible {
   gap: var(--space-2);
   flex-shrink: 0;
   padding: var(--space-2) var(--space-3);
-  background-color: color-mix(in oklch, #0a1a12 92%, #000);
-  border-bottom: 1px solid color-mix(in oklch, #3d9970 28%, var(--border));
+  background-color: color-mix(in oklch, var(--shell-surface-header) 92%, var(--shell-void));
+  border-bottom: 1px solid color-mix(in oklch, var(--shell-accent-dim) 28%, var(--border));
 }
 
 .shell-console__icon {
   flex-shrink: 0;
-  color: #5fd99e;
+  color: var(--shell-accent);
 }
 
 .shell-console__prompt {
   flex-shrink: 0;
-  color: #5fd99e;
+  color: var(--shell-accent);
   font-weight: var(--weight-semibold);
   user-select: none;
 }
@@ -2974,7 +2966,7 @@ button.change-bar__stat:focus-visible {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   line-height: var(--leading-normal);
-  color: #c9f5dc;
+  color: var(--shell-text);
 }
 
 .shell-console__output--streaming::after {
@@ -2984,7 +2976,7 @@ button.change-bar__stat:focus-visible {
   width: 0.5em;
   height: 1em;
   margin-top: var(--space-1);
-  background-color: #5fd99e;
+  background-color: var(--shell-accent);
   border-radius: 1px;
   animation: chat-caret 1s steps(1, end) infinite;
 }
@@ -3001,7 +2993,7 @@ button.change-bar__stat:focus-visible {
 }
 
 .shell-console__block--stderr {
-  color: #f8b4b4;
+  color: var(--shell-stderr);
   border-left: 2px solid color-mix(in oklch, var(--danger) 60%, transparent);
   padding-left: var(--space-2);
 }
@@ -3013,11 +3005,11 @@ button.change-bar__stat:focus-visible {
 }
 
 :root[data-translucent="true"] .shell-console {
-  background-color: color-mix(in oklch, #07140c 20%, transparent);
+  background-color: color-mix(in oklch, var(--shell-surface) 20%, transparent);
 }
 
 :root[data-translucent="true"] .shell-console__head {
-  background-color: color-mix(in oklch, #0a1a12 70%, transparent);
+  background-color: color-mix(in oklch, var(--shell-surface-header) 70%, transparent);
 }
 
 .attachment-preview {
@@ -3162,7 +3154,7 @@ button.change-bar__stat:focus-visible {
   background: transparent;
   color: var(--text-primary);
   font-size: var(--text-xs);
-  padding: 2px var(--space-2);
+  padding: var(--space-half) var(--space-2);
   cursor: pointer;
 }
 
@@ -3275,7 +3267,7 @@ button.change-bar__stat:focus-visible {
 }
 
 .chat-todos__item--completed .chat-todos__icon {
-  color: var(--success, #4ade80);
+  color: var(--success);
 }
 
 .chat-todos__item--cancelled .chat-todos__icon {

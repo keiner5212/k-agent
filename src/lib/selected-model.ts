@@ -52,12 +52,10 @@ const sanitizeOverride = (value: unknown): ModelRequestOverride => {
 
 type SelectionState = {
   selection: SelectedModel | null;
-  effortByModel: Record<string, string>;
   requestByModel: Record<string, ModelRequestOverride>;
   hydrated: boolean;
   hydrate: () => Promise<void>;
   select: (next: SelectedModel | null) => void;
-  setEffort: (effort: string | null) => void;
   setRequest: (next: ModelRequestOverride) => void;
   reconcileWithProviders: (providers: readonly Provider[]) => void;
 };
@@ -119,19 +117,8 @@ const readRequest = async (selection: SelectedModel): Promise<ModelRequestOverri
   return request;
 };
 
-const persistEffort = async (selection: SelectedModel, effort: string): Promise<void> => {
-  if (!isTauri()) return;
-  try {
-    await getStore().set(effortKey(selection), effort);
-    await getStore().save();
-  } catch (error) {
-    console.warn("model effort persist failed", error);
-  }
-};
-
 export const useSelectionStore = create<SelectionState>((set, get) => ({
   selection: null,
-  effortByModel: {},
   requestByModel: {},
   hydrated: false,
 
@@ -143,16 +130,11 @@ export const useSelectionStore = create<SelectionState>((set, get) => ({
     try {
       const store = getStore();
       const selection = (await store.get<SelectedModel | null>(KEY_SELECTED_MODEL)) ?? null;
-      const effortByModel: Record<string, string> = {};
       const requestByModel: Record<string, ModelRequestOverride> = {};
       if (selection) {
-        const storedEffort = await store.get<string>(effortKey(selection));
-        if (storedEffort) {
-          effortByModel[effortKey(selection)] = storedEffort;
-        }
         requestByModel[requestKey(selection)] = await readRequest(selection);
       }
-      set({ selection, effortByModel, requestByModel, hydrated: true });
+      set({ selection, requestByModel, hydrated: true });
     } catch (error) {
       console.warn("selection hydrate failed", error);
       set({ hydrated: true });
@@ -168,22 +150,6 @@ export const useSelectionStore = create<SelectionState>((set, get) => ({
         requestByModel: { ...state.requestByModel, [requestKey(next)]: request },
       }));
     });
-  },
-
-  setEffort: (effort) => {
-    const selection = get().selection;
-    if (!selection) return;
-    const key = effortKey(selection);
-    set((state) => {
-      const next = { ...state.effortByModel };
-      if (effort === null) {
-        delete next[key];
-      } else {
-        next[key] = effort;
-      }
-      return { effortByModel: next };
-    });
-    if (effort !== null) void persistEffort(selection, effort);
   },
 
   setRequest: (next) => {
@@ -205,12 +171,6 @@ export const useSelectionStore = create<SelectionState>((set, get) => ({
     void persistSelection(next);
   },
 }));
-
-export const selectEffort = (state: SelectionState): string | null => {
-  const selection = state.selection;
-  if (!selection) return null;
-  return state.effortByModel[effortKey(selection)] ?? null;
-};
 
 export const selectRequest = (state: SelectionState): ModelRequestOverride => {
   const selection = state.selection;

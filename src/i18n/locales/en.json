@@ -4,8 +4,7 @@
     "off": "Off"
   },
   "app": {
-    "name": "k-agent",
-    "shortcut_hint": "Press {{shortcut}} for settings"
+    "name": "k-agent"
   },
   "appGeneration": {
     "noModel": "Pick an app generation model in Settings."
@@ -18,10 +17,6 @@
   },
   "links": {
     "openInBrowserHint": "Ctrl + click to open in browser"
-  },
-  "empty": {
-    "title": "Nothing here yet",
-    "description": "This is a blank shell. Build your orchestrator on top of it."
   },
   "about": {
     "title": "About",
@@ -396,8 +391,6 @@
     "add": "Add provider",
     "close": "Close",
     "empty": "No providers configured yet.",
-    "loading": "Loading providers",
-    "viewModels": "View models",
     "noModels": "No models detected yet. Try refreshing.",
     "errors": {
       "timeout": "Request timed out after {{seconds}} seconds.",
@@ -412,8 +405,8 @@
       "http": "Network error: {{message}}",
       "generic": "{{message}}"
     },
-    "modelsCount": "{{count}} model",
-    "modelsCount_plural": "{{count}} models",
+    "modelsCount_one": "{{count}} model",
+    "modelsCount_other": "{{count}} models",
     "table": {
       "name": "Name",
       "kind": "Type",
@@ -440,12 +433,10 @@
     "actions": {
       "refresh": "Refresh models",
       "refreshList": "Refresh list",
-      "refreshModel": "Refresh this model",
       "updateCatalog": "Update model catalog",
       "edit": "Edit",
       "delete": "Delete",
       "addModel": "Add model",
-      "addVariant": "Add variant",
       "favorite": "Add to favorites",
       "unfavorite": "Remove from favorites"
     },
@@ -453,7 +444,6 @@
       "context": "Context",
       "output": "Output",
       "multimodal": "Multimodal",
-      "textOnly": "Text only",
       "custom": "Custom",
       "edited": "Edited",
       "favorite": "Favorite",
@@ -547,8 +537,8 @@
       "save": "Save",
       "add": "Detect and add",
       "detecting": "Detecting models",
-      "detected": "Detected {{count}} model.",
-      "detected_plural": "Detected {{count}} models.",
+      "detected_one": "Detected {{count}} model.",
+      "detected_other": "Detected {{count}} models.",
       "success": "Provider added successfully with {{count}} model(s).",
       "errors": {
         "required": "Name and base URL are required.",
@@ -661,8 +651,7 @@
     },
     "empty": "No skills detected in this folder yet.",
     "emptyTab": "Launch the app with a workspace path to see local skills.",
-    "count": "{{count}} skill",
-    "count_plural": "{{count}} skills",
+    "noMatches": "No skills match this search.",
     "table": {
       "name": "Name",
       "description": "Description",
@@ -695,7 +684,6 @@
     "editor": {
       "title": "Edit SKILL.md",
       "loading": "Loading skill",
-      "cancel": "Cancel",
       "revert": "Revert",
       "save": "Save",
       "saving": "Saving",
@@ -735,6 +723,7 @@
     },
     "empty": "No agents in this folder yet.",
     "emptyTab": "No global agents folder is available.",
+    "noMatches": "No agents match this search.",
     "table": {
       "name": "Name",
       "description": "Description",
@@ -761,8 +750,6 @@
       "description": "Description",
       "descriptionPlaceholder": "Shown in the agent selector.",
       "descriptionHint": "UI only. Not sent to the model.",
-      "personality": "Personality",
-      "personalityHint": "Session prompt sent to the model. Stored in persona.md. Max {{max}} lines.",
       "personalityCount": "{{count}} / {{max}}",
       "skills": "Skills",
       "skillsCount": "{{count}} / {{max}}",
@@ -919,9 +906,7 @@
     "modelSelector": {
       "label": "Model",
       "empty": "Pick a model",
-      "noFavorites": "Mark a model as favorite in Providers to use it here.",
-      "context": "{{count}} context",
-      "context_plural": "{{count}} context"
+      "noFavorites": "Mark a model as favorite in Providers to use it here."
     },
     "thread": {
       "emptyTitle": "Start a conversation",
@@ -1088,7 +1073,6 @@
       "placeholderShell": "run a shell command...",
       "send": "Send",
       "run": "Run",
-      "running": "Running...",
       "attach": "Attach",
       "attachDisabled": "This model does not accept files.",
       "improve": "Improve prompt",
@@ -1110,14 +1094,12 @@
       "disabledHintShell": "Type a command to run.",
       "queue": "Queue",
       "mode": {
-        "prompt": "Prompt",
         "shell": "Shell",
         "hint": "Shift+! toggles mode when input is empty"
       }
     },
     "preview": {
       "title": "Attachment",
-      "open": "Preview attachment",
       "play": "Play",
       "pause": "Pause",
       "mute": "Mute",
@@ -1174,6 +1156,7 @@
     },
     "question": {
       "title": "Input needed",
+      "cancel": "Cancel",
       "freeTextLabel": "Anything else?",
       "freeTextPlaceholder": "Type a custom answer (optional).",
       "next": "Next",
@@ -1217,9 +1200,6 @@
       "custom": {
         "description": "Custom prompt command"
       }
-    },
-    "effort": {
-      "label": "Effort"
     },
     "request": {
       "open": "Model request options",
@@ -1308,7 +1288,6 @@
       "todoTitle": "Todos",
       "bashTitle": "Shell",
       "backgroundTitle": "Background",
-      "backgroundLogs": "Logs",
       "backgroundStop": "Stop",
       "backgroundEmpty": "No output yet.",
       "grepTitle": "Search",
@@ -1332,7 +1311,6 @@
     },
     "todos": {
       "title": "Todos",
-      "empty": "No tasks yet.",
       "status": {
         "pending": "Pending",
         "in_progress": "In progress",
@@ -1353,13 +1331,11 @@
     "untitled": "New chat",
     "noPreview": "No messages yet",
     "toggle": "Toggle sessions sidebar",
-    "delete": "Delete session",
-    "active": "Active"
+    "delete": "Delete session"
   },
   "workspace": {
     "unset": "Workspace is unavailable.",
-    "pickFolder": "Pick workspace folder",
-    "change": "Click to change workspace"
+    "pickFolder": "Pick workspace folder"
   },
   "notifications": {
     "responseFinished": {

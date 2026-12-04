@@ -12,7 +12,7 @@ import {
 import { DESKTOP_REQUIRED, ipcErrorMessage, isTauri } from "./platform";
 import type { AgentContext } from "@/types/agents";
 import type { AgentsMdFile } from "@/types/agents-md";
-import type { LanguageServerRow, ResolvedLanguageServer } from "@/types/language-servers";
+import type { LanguageServerRow } from "@/types/language-servers";
 import type { SkillContext } from "@/types/skills";
 import type { WorkspaceEntry } from "@/types/workspace-files";
 
@@ -136,15 +136,6 @@ export const runInstallLanguageServerJob = (id: string): Promise<LanguageServerR
 
 export const runUninstallLanguageServerJob = (id: string): Promise<LanguageServerRow> =>
   runJob("uninstallLanguageServer", { id });
-
-export const runResolveLanguageServerJob = (path: string): Promise<ResolvedLanguageServer | null> =>
-  runJob("resolveLanguageServer", { path });
-
-export const runLspRequestJob = (
-  path: string,
-  method: string,
-  params?: unknown,
-): Promise<unknown> => runJob("lspRequest", { path, method, params });
 
 export const runListWorkspaceDirJob = (relativeDir = ""): Promise<WorkspaceEntry[]> =>
   runJob("listWorkspaceFiles", { relativeDir });

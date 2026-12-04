@@ -172,11 +172,11 @@ export const ComposerTextarea = ({
         ) : (
           segments.map((segment, index) =>
             segment.mention ? (
-              <mark key={index} className="chat-composer__mention">
+              <mark key={`m${index}:${segment.text}`} className="chat-composer__mention">
                 {segment.text}
               </mark>
             ) : (
-              <span key={index}>{segment.text}</span>
+              <span key={`t${index}:${segment.text}`}>{segment.text}</span>
             ),
           )
         )}

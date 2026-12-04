@@ -141,6 +141,25 @@ impl AskUserRegistry {
             let _ = pending.sender.send(Vec::new());
         }
     }
+
+    /// Drop a question whose wait is already gone.
+    pub fn forget(&self, key: &str) {
+        if let Ok(mut map) = self.pending.lock() {
+            map.remove(key);
+        }
+    }
+}
+
+/// Removes the pending question when the waiting turn is dropped.
+struct PendingAskGuard {
+    registry: Arc<AskUserRegistry>,
+    key: String,
+}
+
+impl Drop for PendingAskGuard {
+    fn drop(&mut self) {
+        self.registry.forget(&self.key);
+    }
 }
 
 static ASK_USER_REGISTRY: OnceLock<Arc<AskUserRegistry>> = OnceLock::new();
@@ -248,7 +267,12 @@ pub async fn ask_user_wait(
     kind: AskKind,
 ) -> AskUserAnswer {
     let (tx, rx) = oneshot::channel::<AskUserAnswer>();
-    ask_user_registry().insert(call_id.to_string(), tx, kind, ctx.session_id.clone());
+    let registry = ask_user_registry();
+    registry.insert(call_id.to_string(), tx, kind, ctx.session_id.clone());
+    let _guard = PendingAskGuard {
+        registry: registry.clone(),
+        key: call_id.to_string(),
+    };
 
     let payload = json!({
         "callId": call_id,

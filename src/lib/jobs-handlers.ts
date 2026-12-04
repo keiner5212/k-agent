@@ -13,8 +13,6 @@ export type JobName =
   | "listLanguageServers"
   | "installLanguageServer"
   | "uninstallLanguageServer"
-  | "resolveLanguageServer"
-  | "lspRequest"
   | "listWorkspaceFiles"
   | "searchWorkspaceFiles"
   | "listWorkspaceConfig"
@@ -33,16 +31,6 @@ export type EstimateTokensPayload = {
 
 export type InstallLanguageServerPayload = {
   id: string;
-};
-
-export type ResolveLanguageServerPayload = {
-  path: string;
-};
-
-export type LspRequestPayload = {
-  path: string;
-  method: string;
-  params?: unknown;
 };
 
 export type ListWorkspaceFilesPayload = {
@@ -161,24 +149,6 @@ export const handleJob = async (name: JobName, payload: unknown, host: Host): Pr
           ? String((payload as InstallLanguageServerPayload).id)
           : "";
       return host.invoke("uninstall_language_server", { id });
-    }
-    case "resolveLanguageServer": {
-      const path =
-        payload && typeof payload === "object" && "path" in payload
-          ? String((payload as ResolveLanguageServerPayload).path)
-          : "";
-      return host.invoke("resolve_language_server", { path });
-    }
-    case "lspRequest": {
-      const body =
-        payload && typeof payload === "object"
-          ? (payload as LspRequestPayload)
-          : { path: "", method: "" };
-      return host.invoke("lsp_request", {
-        path: String(body.path ?? ""),
-        method: String(body.method ?? ""),
-        params: body.params ?? null,
-      });
     }
     case "listWorkspaceFiles": {
       const relativeDir =

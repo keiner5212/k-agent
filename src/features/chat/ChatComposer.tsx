@@ -27,7 +27,6 @@ import {
 } from "@/lib/attachments";
 import { generateAppContent } from "@/lib/app-generation";
 import { buildHelpDocument } from "@/lib/help-document";
-import { useChatStore } from "@/lib/chat";
 import { useComposerStore } from "@/lib/composer";
 import { resolveSelectedModel } from "@/lib/context-usage";
 import { isTauri } from "@/lib/platform";
@@ -61,11 +60,11 @@ export const ChatComposer = (): ReactNode => {
   const clearComposer = useComposerStore((state) => state.clear);
   const selection = useSelectionStore((state) => state.selection);
   const providers = useProvidersStore((state) => state.providers);
-  const sendingSessionIds = useChatStore((state) => state.sendingSessionIds);
+  const sendingSessionIds = useSessionsStore((state) => state.sendingSessionIds);
   const shellRunningSessionIds = useSessionsStore((state) => state.shellRunningSessionIds);
   const activeSessionId = useSessionsStore((state) => state.activeSessionId);
-  const hydrated = useChatStore((state) => state.hydrated);
-  const sendMessage = useChatStore((state) => state.send);
+  const hydrated = useSessionsStore((state) => state.hydrated);
+  const sendMessage = useSessionsStore((state) => state.send);
   const runShell = useSessionsStore((state) => state.runShell);
   const enqueue = useSessionsStore((state) => state.enqueue);
   const keybindings = useSettingsStore((state) => state.keybindings);

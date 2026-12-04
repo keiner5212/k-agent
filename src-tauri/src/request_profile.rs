@@ -672,8 +672,8 @@ pub fn params_from_spec(spec: &ModelRequestSpec) -> Vec<UserRequestParam> {
 
 #[tauri::command]
 pub fn catalog_request_params(model_id: String) -> Vec<UserRequestParam> {
-    crate::catalog::bundled_lookup(&model_id)
-        .and_then(|entry| entry.request.as_ref())
+    crate::catalog::request_spec(&model_id)
+        .as_ref()
         .map(params_from_spec)
         .unwrap_or_default()
 }
@@ -831,9 +831,7 @@ fn host_native(base_url: &str) -> Option<&'static str> {
 }
 
 fn active_spec(query: &Query<'_>) -> Option<ModelRequestSpec> {
-    let spec = crate::catalog::bundled_lookup(query.model_id)?
-        .request
-        .clone()?;
+    let spec = crate::catalog::request_spec(query.model_id)?;
     if !spec.known {
         return None;
     }

@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, ChevronLeft, ChevronRight, Send, X } from "lucide-react";
 import { GlassButton } from "@/components/GlassButton";
 import { IconButton } from "@/components/IconButton";
 import { useAskUserStore } from "@/lib/ask-user";
+import { nextTabIndex, tabStep } from "@/lib/tab-strip";
 import { invoke } from "@tauri-apps/api/core";
 import { answerSummary, confirmChoiceFrom, useSessionsStore } from "@/lib/sessions";
 import type { AskUserAnswerEntry, AskUserQuestion, PendingQuestionState } from "@/types/chat";
@@ -40,14 +41,17 @@ export const QuestionDialog = ({ state }: QuestionDialogProps): ReactNode => {
   const active = state.questions[activeIndex];
   const activeEntry = state.answers.find((entry) => entry.questionId === active?.id);
   const freeTextRef = useRef<HTMLTextAreaElement>(null);
+  const tabsId = useId();
+  const tabKeyRef = useRef(false);
 
   useEffect(() => {
     const textarea = freeTextRef.current;
-    if (textarea) {
-      const length = textarea.value.length;
-      textarea.setSelectionRange(length, length);
-      textarea.focus();
-    }
+    const fromTabs = tabKeyRef.current;
+    tabKeyRef.current = false;
+    if (!textarea || fromTabs) return;
+    const length = textarea.value.length;
+    textarea.setSelectionRange(length, length);
+    textarea.focus();
   }, [activeIndex]);
 
   const allAnswered = useMemo(
@@ -179,7 +183,7 @@ export const QuestionDialog = ({ state }: QuestionDialogProps): ReactNode => {
       <header className="question-dialog__header">
         <h4 className="question-dialog__title">{t("chat.question.title")}</h4>
         <IconButton
-          label={t("common.off")}
+          label={t("chat.question.cancel")}
           onClick={() => {
             void handleCancel();
           }}
@@ -189,16 +193,31 @@ export const QuestionDialog = ({ state }: QuestionDialogProps): ReactNode => {
         </IconButton>
       </header>
       {showTabs ? (
-        <div className="question-dialog__tabs" role="tablist">
+        <div
+          className="question-dialog__tabs"
+          role="tablist"
+          onKeyDown={(event) => {
+            const step = tabStep(event.key);
+            if (step === 0) return;
+            event.preventDefault();
+            const next = nextTabIndex(state.questions.length, activeIndex, step, () => true);
+            tabKeyRef.current = true;
+            setActiveIndex(next);
+            event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+          }}
+        >
           {state.questions.map((question, index) => {
             const entry = state.answers.find((item) => item.questionId === question.id);
             const answered = isAnswered(question, entry);
             return (
               <button
                 key={question.id}
+                id={`${tabsId}-tab-${index}`}
                 type="button"
                 role="tab"
                 aria-selected={index === activeIndex}
+                aria-controls={`${tabsId}-panel`}
+                tabIndex={index === activeIndex ? 0 : -1}
                 className={`question-dialog__tab${index === activeIndex ? " question-dialog__tab--active" : ""}${answered ? " question-dialog__tab--done" : ""}`}
                 onClick={() => setActiveIndex(index)}
               >
@@ -209,11 +228,19 @@ export const QuestionDialog = ({ state }: QuestionDialogProps): ReactNode => {
           })}
         </div>
       ) : null}
-      <div className="question-dialog__body" role="tabpanel">
-        <p className="question-dialog__question">{active.question}</p>
+      <div
+        id={`${tabsId}-panel`}
+        role="tabpanel"
+        aria-labelledby={showTabs ? `${tabsId}-tab-${activeIndex}` : undefined}
+        className="question-dialog__body"
+      >
+        <p id={`${tabsId}-question`} className="question-dialog__question">
+          {active.question}
+        </p>
         <ul
           className={`question-dialog__options${multiSelect ? " question-dialog__options--multi" : ""}`}
-          role={multiSelect ? "group" : "radiogroup"}
+          role="group"
+          aria-labelledby={`${tabsId}-question`}
         >
           {active.options.map((option) => {
             const checked = (activeEntry?.selected ?? []).includes(option.label);

@@ -264,8 +264,8 @@
 .toggle__thumb {
   position: absolute;
   z-index: 1;
-  top: 2px;
-  left: 2px;
+  top: var(--space-half);
+  left: var(--space-half);
   width: 14px;
   height: 14px;
   background-color: var(--text-primary);

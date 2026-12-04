@@ -750,11 +750,6 @@ export const conversationText = (messages: ChatMessage[]): string =>
     })
     .join("\n\n");
 
-export const estimateLoadedSkillTokens = (
-  messages: ChatMessage[],
-  vision: VisionModel | null = null,
-): number => walkMessageTokens(messages, vision).skillOutputs;
-
 export const estimateMessageCostUsd = (
   messages: ChatMessage[],
   cost: ModelCost | undefined,

@@ -1,4 +1,5 @@
-type DialogCloseHandler = () => void;
+// A handler that returns false keeps its dialog open and holds the dialogs under it.
+type DialogCloseHandler = () => boolean;
 
 type DialogEntry = {
   id: string;
@@ -62,22 +63,24 @@ export const closeTopDialog = (): boolean => {
   for (let index = stack.length - 1; index >= 0; index -= 1) {
     const entry = stack[index];
     if (!entry || entry.closing) continue;
+    if (!entry.close()) return false;
     entry.closing = true;
-    entry.close();
     return true;
   }
   return false;
 };
 
 export const closeAllDialogs = (): void => {
-  const handlers: DialogCloseHandler[] = [];
+  const entries: DialogEntry[] = [];
   for (let index = stack.length - 1; index >= 0; index -= 1) {
     const entry = stack[index];
     if (!entry || entry.closing) continue;
-    entry.closing = true;
-    handlers.push(entry.close);
+    entries.push(entry);
   }
-  for (const close of handlers) close();
+  for (const entry of entries) {
+    if (!entry.close()) return;
+    entry.closing = true;
+  }
 };
 
 // A popover lives outside the dialog surface. It takes the first Escape.

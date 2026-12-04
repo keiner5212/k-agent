@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { resolveAppGenerationModel } from "@/lib/app-generation";
 import { cancelCatalogUpdate, newCatalogRunId, runCatalogUpdate } from "@/lib/catalog-update";
+import { useProvidersStore } from "@/lib/providers";
 import { parseToolChunkText, parseToolResultChunk, type ChatChunk } from "@/types/chat";
 
 export type CatalogRunState = {
@@ -43,6 +44,10 @@ export const useCatalogUpdate = () => {
         setRun((prev) => ({ ...prev, lines: [...prev.lines, `${call.name}: ${output}`] }));
       }
     });
+    if (result.result) {
+      // The run filled the catalog and the provider. The panel shows the new models.
+      await useProvidersStore.getState().load();
+    }
     setRun((prev) => ({ ...prev, running: false, error: result.error }));
   }, []);
 

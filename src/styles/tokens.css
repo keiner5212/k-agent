@@ -32,6 +32,29 @@
   --syntax-deletion: var(--danger);
   --syntax-addition: var(--success);
 
+  /* Context usage categories. Theme independent: the segment and swatch
+     palette is identical in light and dark. */
+  --context-cat-system-prompt: #8b919a;
+  --context-cat-language-directive: #facc15;
+  --context-cat-tool-definitions: #c4b5fd;
+  --context-cat-rules: #86efac;
+  --context-cat-skills: #e8c4a8;
+  --context-cat-mcp-tools: #e879f9;
+  --context-cat-subagent-definitions: #38bdf8;
+  --context-cat-conversation: #fb923c;
+
+  /* Shell mode palette. Theme independent: the console keeps its own dark
+     surface in light and dark. */
+  --shell-accent: #5fd99e;
+  --shell-accent-dim: #3d9970;
+  --shell-accent-soft: #9ef0c4;
+  --shell-text: #c9f5dc;
+  --shell-surface: #07140c;
+  --shell-surface-header: #0a1a12;
+  --shell-surface-deep: #0a1a0a;
+  --shell-stderr: #f8b4b4;
+  --shell-void: #000;
+
   --font-sans:
     -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono:
@@ -49,7 +72,7 @@
      list items, and any other "content text" surface so they all read at the
      same scale. Headings, badges, and other special sections may use --text-xs
      or --text-md+. */
-  --text-content: calc(var(--text-sm) * var(--text-scale));
+  --text-content: var(--text-sm);
 
   --control-height: 1.75rem;
   --select-item-height: 2.25rem;
@@ -73,6 +96,10 @@
   --space-8: 2rem;
   --space-9: 2.25rem;
   --space-10: 2.5rem;
+
+  /* Half step, 2px. Fixed px on purpose: these are optical corrections
+     (pill padding, thumb inset) and must not scale with --text-scale. */
+  --space-half: 2px;
 
   --titlebar-height: 30px;
 

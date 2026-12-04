@@ -193,7 +193,7 @@ fn search_tree(root: &Path, query: &str) -> Vec<WorkspaceEntry> {
     hits.into_iter().map(|hit| hit.entry).collect()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn search_workspace_files(
     state: State<'_, LocalWorkspace>,
     query: String,
@@ -210,7 +210,7 @@ pub fn search_workspace_files(
     Ok(search_tree(&root, &query))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_workspace_files(
     state: State<'_, LocalWorkspace>,
     relative_dir: Option<String>,

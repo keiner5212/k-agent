@@ -30,4 +30,5 @@ This is documentation, not generated. It must be kept in sync with:
 - [`system-prompt.html`](./system-prompt.html) - the same text, each block marked with its source.
 - [`tool-stats/<tool>/`](./tool-stats/) - one folder per tool with its
   `README.md` (hand-written spec), `response.toon` (a real example
-  response in the wire format), and `stats.md` (performance metrics).
+  response in the wire format), `input.json` (the exact arguments of that
+  run), and `stats.md` (performance metrics).

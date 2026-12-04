@@ -327,11 +327,7 @@ async fn save_secret_blobs(
     }
     let json = serde_json::to_string_pretty(blobs)
         .map_err(|error| McpServerError::Parse(error.to_string()))?;
-    tokio::fs::write(path, json)
-        .await
-        .map_err(|error| McpServerError::Io(error.to_string()))?;
-    crate::paths::set_user_private(path);
-    Ok(())
+    crate::paths::write_atomic(path, &json, true).map_err(McpServerError::Io)
 }
 
 async fn write_server(dir: &Path, server: &McpServer) -> Result<(), McpServerError> {
@@ -843,6 +839,7 @@ pub async fn save_mcp_server(
             remove_server_dir(dir).await?;
         }
     }
+    crate::mcp_client::shutdown_stdio().await;
     Ok(redact(stored))
 }
 
@@ -878,6 +875,7 @@ pub async fn delete_mcp_server(app: AppHandle, id: String) -> Result<(), McpServ
         }
     }
     remove_server_dir(&dir).await?;
+    crate::mcp_client::shutdown_stdio().await;
     forget_secret_keys(&app, &keys).await
 }
 
@@ -903,6 +901,7 @@ pub async fn set_mcp_server_enabled(
     let (dir, mut server) = load_one(&app, &id).await?;
     server.enabled = enabled;
     write_server(&dir, &server).await?;
+    crate::mcp_client::shutdown_stdio().await;
     Ok(redact(server))
 }
 

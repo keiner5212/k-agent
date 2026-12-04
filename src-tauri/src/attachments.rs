@@ -4,7 +4,6 @@ use std::path::Path;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
-use uuid::Uuid;
 use zip::ZipArchive;
 
 const MAX_ATTACHMENTS: usize = 8;
@@ -187,7 +186,7 @@ fn build_attachment(
         BASE64.encode(&bytes)
     };
     Ok(ChatAttachment {
-        id: Uuid::new_v4().to_string(),
+        id: content_id(&bytes),
         name: fallback.to_string(),
         mime: mime.to_string(),
         kind: kind.to_string(),
@@ -195,6 +194,16 @@ fn build_attachment(
         text,
         file: None,
     })
+}
+
+/// The id of an attachment is the hash of its bytes. The same content is never attached twice.
+fn content_id(bytes: &[u8]) -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in bytes {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    format!("a{hash:016x}")
 }
 
 fn max_bytes(kind: &str) -> u64 {

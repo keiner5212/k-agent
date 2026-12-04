@@ -1,5 +1,4 @@
 import type { AppLanguage } from "@/types/settings";
-import { appContextDirective } from "@/lib/app-context";
 import { wrapSection, type PromptShape } from "@/lib/prompt-shape";
 
 const DIRECTIVE: Record<AppLanguage, string> = {
@@ -39,7 +38,5 @@ export const composeSystemWithLanguage = (
   if (trimmedRules.length > 0) parts.push(trimmedRules);
   const trimmed = base.replace(/\n+$/, "");
   if (trimmed.length > 0) parts.push(trimmed);
-  const context = appContextDirective(language, shape);
-  if (context.length > 0) parts.push(context);
   return parts.join("\n\n");
 };

@@ -2,16 +2,10 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { Dialog } from "@/components/Dialog";
-import {
-  agentRoster,
-  buildAgentsMdRules,
-  buildMcpTools,
-  buildWorkspaceNotes,
-  composeAgentSystem,
-} from "@/lib/agent-system";
+import { agentRoster, systemPromptParts } from "@/lib/agent-system";
 import { useAgentsMdStore } from "@/lib/agents-md";
 import { useAgentsStore } from "@/lib/agents";
-import { appContextDirective, hostContextSection, loadHostContext } from "@/lib/app-context";
+import { loadHostContext } from "@/lib/app-context";
 import { resolveAgentMeta } from "@/lib/builtin-agents";
 import { useComposerStore } from "@/lib/composer";
 import {
@@ -115,30 +109,26 @@ export const ContextUsage = (): ReactNode => {
     if (!started || !agent) return { extras, sections };
     const loadedSkills = loadedSkillKey.length > 0 ? loadedSkillKey.split("\0") : [];
     const shape = promptShapeForModel(selection?.modelId ?? "");
-    const agentSystem = [
-      composeAgentSystem(
-        agent,
-        skillContexts,
-        loadedSkills,
-        agentRoster(agentContexts, agent.name),
-        shape,
-        readBeforeEdit,
-      ),
-      buildMcpTools(mcpServers, shape),
-      buildWorkspaceNotes(workspaceMemoryEnabled, notes, shape),
-    ]
-      .filter((part) => part.length > 0)
-      .join("\n\n");
-    const appContext = appContextDirective(responseLanguage, shape);
-    const environment = hostContextSection(hostBody, shape);
-    const systemParts: string[] = [];
-    if (environment.length > 0) systemParts.push(environment);
-    if (agentSystem.length > 0) systemParts.push(agentSystem);
-    if (appContext.length > 0) systemParts.push(appContext);
-    const language = forceResponseLanguage ? responseLanguageDirective(responseLanguage) : "";
-    const rules = buildAgentsMdRules(agentsMdFiles, shape);
-    const tools = agent.tools ?? [];
     const roster = agentRoster(agentContexts, agent.name);
+    const parts = systemPromptParts({
+      agent,
+      skillContexts,
+      loadedSkills,
+      roster,
+      mcpServers,
+      workspaceMemoryEnabled,
+      notes,
+      agentsMdFiles,
+      hostBody,
+      shape,
+      readBeforeEdit,
+    });
+    const systemParts: string[] = [];
+    if (parts.environment.length > 0) systemParts.push(parts.environment);
+    if (parts.base.length > 0) systemParts.push(parts.base);
+    const language = forceResponseLanguage ? responseLanguageDirective(responseLanguage) : "";
+    const rules = parts.rules;
+    const tools = agent.tools ?? [];
     extras.systemPrompt = estimateTokensFromText(systemParts.join("\n\n"));
     extras.languageDirective = estimateTokensFromText(language);
     extras.rules = estimateTokensFromText(rules);
@@ -149,11 +139,9 @@ export const ContextUsage = (): ReactNode => {
     sections.rules = rules;
     sections.toolDefinitions = toolDefinitionText(tools);
     sections.mcpTools = mcpToolDefinitionText(mcpServers);
-    sections.skills = loadedSkillOutputs(modelMessages).join("\n\n");
     sections.subagentDefinitions = roster
       .map((item) => `- \`${item.name}\`: ${item.purpose}`)
       .join("\n");
-    sections.conversation = conversationText(modelMessages);
     return { extras, sections };
   }, [
     agent,
@@ -166,12 +154,17 @@ export const ContextUsage = (): ReactNode => {
     forceResponseLanguage,
     loadedSkillKey,
     mcpServers,
-    modelMessages,
     responseLanguage,
     selection?.modelId,
     skillContexts,
     started,
   ]);
+  // The conversation text is only read when a section opens, so it stays out of the memo.
+  const sectionText = (id: ContextCategoryId): string => {
+    if (id === "conversation") return conversationText(modelMessages);
+    if (id === "skills") return loadedSkillOutputs(modelMessages).join("\n\n");
+    return breakdown.sections[id] ?? "";
+  };
   const usage = useMemo(
     () =>
       buildContextUsage({
@@ -308,9 +301,7 @@ export const ContextUsage = (): ReactNode => {
                     <button
                       type="button"
                       className="context-usage-dialog__button"
-                      onClick={() =>
-                        setPreview({ id: item.id, text: breakdown.sections[item.id] ?? "" })
-                      }
+                      onClick={() => setPreview({ id: item.id, text: sectionText(item.id) })}
                     >
                       {content}
                     </button>
